@@ -143,11 +143,11 @@ dependencies {
 
     // Dependency Injection
     implementation(libs.hilt)
-    implementation(libs.androidx.hilt.work)
-    ksp(libs.hilt.compiler)
-    implementation(libs.androidx.work.runtime.ktx)
-    ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.lifecycle.runtime.compose.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.androidx.work.runtime.ktx)
 
     // Ktor
     implementation(libs.ktor.content.negotiation)
@@ -170,7 +170,6 @@ dependencies {
 
     // License page UI
     implementation(libs.auto.license.core)
-    implementation(libs.auto.license.ui)
 
     // Markdown
     implementation(libs.markdown.renderer)
@@ -182,7 +181,7 @@ dependencies {
     implementation(libs.androidx.navigation)
 
     // Room
-    implementation(libs.room.runtime)
+    implementation(libs.room)
     ksp(libs.room.compiler)
     implementation(libs.room.ktx)
 
@@ -199,6 +198,7 @@ dependencies {
     androidTestImplementation(libs.room.testing)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    implementation(libs.auto.license.ui)
 }
 
 aboutLibraries {

@@ -17,6 +17,7 @@ class ExampleInstrumentedTest {
     fun useAppContext() {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("dev.chungjungsoo.gptmobile", appContext.packageName)
+        assertEquals("dev.chungjungsoo.gptmobile.astra", appContext.packageName)
+        assertEquals("GPT Mobile Astra", appContext.applicationInfo.loadLabel(appContext.packageManager).toString())
     }
 }
