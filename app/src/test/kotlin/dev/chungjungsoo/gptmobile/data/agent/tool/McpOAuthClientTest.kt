@@ -23,8 +23,11 @@ import org.junit.Test
 class McpOAuthClientTest {
     @Test
     fun `callback filter accepts only MCP OAuth redirect URIs`() {
-        assertTrue(isMcpOAuthCallbackUri("dev.chungjungsoo.gptmobile://oauth/mcp/connection-1?code=code&state=state"))
-        assertFalse(isMcpOAuthCallbackUri("dev.chungjungsoo.gptmobile://oauth/other/connection-1"))
+        val redirect = mcpOAuthRedirectUri("connection-1")
+        assertEquals("dev.chungjungsoo.gptmobile.astra://oauth/mcp/connection-1", redirect)
+        assertTrue(isMcpOAuthCallbackUri("$redirect?code=code&state=state"))
+        assertFalse(isMcpOAuthCallbackUri("dev.chungjungsoo.gptmobile://oauth/mcp/connection-1?code=code&state=state"))
+        assertFalse(isMcpOAuthCallbackUri("$MCP_OAUTH_SCHEME://oauth/other/connection-1"))
         assertFalse(isMcpOAuthCallbackUri("https://example.com/mcp/connection-1"))
         assertFalse(isMcpOAuthCallbackUri(null))
     }
