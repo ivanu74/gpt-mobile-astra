@@ -34,7 +34,7 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = localDebugNdkVersion ?: "28.2.13676358"
 
     defaultConfig {
-        applicationId = "dev.chungjungsoo.gptmobile"
+        applicationId = "dev.chungjungsoo.gptmobile.astra"
         minSdk = 31
         targetSdk = 37
         versionCode = 26
@@ -143,11 +143,11 @@ dependencies {
 
     // Dependency Injection
     implementation(libs.hilt)
-    implementation(libs.androidx.lifecycle.runtime.compose.android)
-    ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.work)
-    ksp(libs.androidx.hilt.compiler)
+    ksp(libs.hilt.compiler)
     implementation(libs.androidx.work.runtime.ktx)
+    ksp(libs.androidx.hilt.compiler)
+    implementation(libs.androidx.lifecycle.runtime.compose.android)
 
     // Ktor
     implementation(libs.ktor.content.negotiation)
@@ -182,7 +182,7 @@ dependencies {
     implementation(libs.androidx.navigation)
 
     // Room
-    implementation(libs.room)
+    implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(libs.room.ktx)
 
