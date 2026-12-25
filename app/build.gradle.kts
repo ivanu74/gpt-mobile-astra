@@ -34,7 +34,7 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = localDebugNdkVersion ?: "28.2.13676358"
 
     defaultConfig {
-        applicationId = "dev.chungjungsoo.gptmobile"
+        applicationId = "dev.chungjungsoo.gptmobile.astra"
         minSdk = 31
         targetSdk = 37
         versionCode = 26
@@ -170,7 +170,6 @@ dependencies {
 
     // License page UI
     implementation(libs.auto.license.core)
-    implementation(libs.auto.license.ui)
 
     // Markdown
     implementation(libs.markdown.renderer)
@@ -199,6 +198,7 @@ dependencies {
     androidTestImplementation(libs.room.testing)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    implementation(libs.auto.license.ui)
 }
 
 aboutLibraries {
