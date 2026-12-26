@@ -152,9 +152,32 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/signed"
-          certs=$(apksigner verify --print-certs app-release.apk)
-          actual=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print toupper($NF)}' <<< "$certs")
-          [[ "$actual" == "${CERT_SHA256//:/}" ]] || { echo 'Unexpected APK signing certificate'; exit 1; }
+          apksigner verify --verbose app-release.apk
+          # Inspect the verified signer directly, independent of CLI labels and other digests.
+          cat > "$RUNNER_TEMP/VerifySigner.java" <<'JAVA'
+          import com.android.apksig.ApkVerifier;
+          import java.io.File;
+          import java.security.MessageDigest;
+          import java.util.HexFormat;
+
+          class VerifySigner {
+              public static void main(String[] args) throws Exception {
+                  var result = new ApkVerifier.Builder(new File(args[0])).build().verify();
+                  if (!result.isVerified()) throw new SecurityException("APK verification failed");
+                  var signers = result.getSignerCertificates();
+                  if (signers.size() != 1) {
+                      throw new SecurityException("Expected one APK signer, found " + signers.size());
+                  }
+                  byte[] digest = MessageDigest.getInstance("SHA-256").digest(signers.get(0).getEncoded());
+                  String actual = HexFormat.ofDelimiter(":").withUpperCase().formatHex(digest);
+                  System.out.println("APK signer certificate SHA-256: " + actual);
+                  if (!actual.equals(System.getenv("CERT_SHA256"))) {
+                      throw new SecurityException("Unexpected APK signing certificate");
+                  }
+              }
+          }
+          JAVA
+          java -cp "$ANDROID_SDK_ROOT/build-tools/37.0.0/lib/apksigner.jar" "$RUNNER_TEMP/VerifySigner.java" app-release.apk
           jarsigner -verify app-release.aab
           mv app-release.apk "GPT-Mobile-Astra-vc$((26 + GITHUB_RUN_NUMBER)).apk"
           sha256sum *.apk *.aab > SHA256SUMS
