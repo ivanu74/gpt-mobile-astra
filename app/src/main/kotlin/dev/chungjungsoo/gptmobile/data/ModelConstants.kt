@@ -5,7 +5,7 @@ import dev.chungjungsoo.gptmobile.data.model.ClientType
 
 object ModelConstants {
     // LinkedHashSet should be used to guarantee item order
-    const val OPENAI_DEFAULT_MODEL = "gpt-5.6"
+    const val OPENAI_DEFAULT_MODEL = "gpt-6.3-astra"
     const val ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5"
     const val MISTRAL_DEFAULT_MODEL = "mistral-large-latest"
     const val GOOGLE_DEFAULT_MODEL = "gemini-3.7-flash"
@@ -15,13 +15,22 @@ object ModelConstants {
     // OpenRouter has no unsuffixed alias; only the explicit tier slugs are served.
     const val OPENROUTER_DEFAULT_MODEL = "openai/gpt-5.6-sol"
 
-    val openaiModels = linkedSetOf(OPENAI_DEFAULT_MODEL, "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano")
+    private val gpt6Models = linkedSetOf("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna")
+    val openaiModels = linkedSetOf(OPENAI_DEFAULT_MODEL).apply {
+        addAll(gpt6Models)
+        addAll(listOf("gpt-5.6", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano"))
+    }
     val anthropicModels = linkedSetOf(ANTHROPIC_DEFAULT_MODEL, "claude-opus-5", "claude-sonnet-4-6", "claude-haiku-4-5-20251001")
     val googleModels = linkedSetOf(GOOGLE_DEFAULT_MODEL, "gemini-3.1-pro-preview", "gemini-3-flash-preview", "gemini-2.5-flash")
     val groqModels = linkedSetOf(GROQ_DEFAULT_MODEL, "openai/gpt-oss-20b", "qwen/qwen3.6-27b", "llama-3.3-70b-versatile")
     val ollamaModels = linkedSetOf(OLLAMA_DEFAULT_MODEL)
 
     const val OPENAI_API_URL = "https://api.openai.com/v1/"
+    internal const val GPT6_CONTEXT_TOKENS = 1_050_000
+    internal const val GPT6_MAX_OUTPUT_TOKENS = 128_000
+
+    internal fun isOfficialGpt6(clientType: ClientType, apiUrl: String, model: String): Boolean =
+        clientType == ClientType.OPENAI && isOfficialOpenAiApiUrl(apiUrl) && model in gpt6Models
 
     fun isOfficialOpenAiApiUrl(apiUrl: String): Boolean = apiUrl.trimEnd('/') == OPENAI_API_URL.trimEnd('/')
     const val ANTHROPIC_API_URL = "https://api.anthropic.com/v1/"

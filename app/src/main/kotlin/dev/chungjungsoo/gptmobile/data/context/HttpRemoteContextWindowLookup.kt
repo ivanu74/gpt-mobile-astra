@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.ModelConstants
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.network.NetworkClient
@@ -28,6 +29,10 @@ class HttpRemoteContextWindowLookup @Inject constructor(
 ) : RemoteContextWindowLookup {
     override suspend fun lookup(platform: PlatformV2): Int? = try {
         when (platform.compatibleType) {
+            ClientType.OPENAI -> ModelConstants.GPT6_CONTEXT_TOKENS.takeIf {
+                ModelConstants.isOfficialGpt6(platform.compatibleType, platform.apiUrl, platform.model)
+            }
+
             ClientType.GOOGLE -> fetchGemini(platform)
             ClientType.OPENROUTER -> fetchOpenRouter(platform)
             ClientType.OLLAMA -> fetchOllama(platform)
