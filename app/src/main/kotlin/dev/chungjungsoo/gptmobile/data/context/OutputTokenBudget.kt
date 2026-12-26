@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.ModelConstants
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.request.ThinkingConfig
 import dev.chungjungsoo.gptmobile.data.model.ClientType
@@ -15,7 +16,14 @@ object OutputTokenBudget {
     const val GROQ_REASONING_OUTPUT_TOKENS = 8_192
     const val LOCAL_OUTPUT_RESERVE = 256
 
-    fun hostedOutputCap(platform: PlatformV2): Int? = platform.maxTokens?.takeIf { it > 0 }
+    fun hostedOutputCap(platform: PlatformV2): Int? {
+        val requested = platform.maxTokens?.takeIf { it > 0 } ?: return null
+        return if (ModelConstants.isOfficialGpt6(platform.compatibleType, platform.apiUrl, platform.model)) {
+            requested.coerceAtMost(ModelConstants.GPT6_MAX_OUTPUT_TOKENS)
+        } else {
+            requested
+        }
+    }
 }
 
 data class AnthropicThinkingPolicy(
@@ -64,16 +72,14 @@ fun anthropicThinkingPolicy(
         return AnthropicThinkingPolicy(config = null, betaFeatures = emptySet())
     }
 
-    val supportsManualInterleaving = hasTools &&
-        (normalizedModel.contains("opus") || normalizedModel.contains("sonnet")) &&
-        MANUAL_INTERLEAVED_ANTHROPIC_MODEL_PATTERN.containsMatchIn(normalizedModel)
+    privatePlaceholder
     return AnthropicThinkingPolicy(
         config = ThinkingConfig(
             type = "enabled",
             budgetTokens = manualThinkingBudget(effort),
             display = "summarized"
         ),
-        betaFeatures = if (supportsManualInterleaving) setOf(ANTHROPIC_INTERLEAVED_THINKING_BETA) else emptySet(),
+        betaFeatures = if (usesManualInterleaving) setOf(ANTHROPIC_INTERLEAVED_THINKING_BETA) else emptySet(),
         outputEffort = outputEffort
     )
 }

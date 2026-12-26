@@ -79,7 +79,7 @@ class HttpRemoteContextWindowLookup @Inject constructor(
 
     private suspend fun fetchAnthropic(platform: PlatformV2): Int? {
         val body = get(modelsUrl(platform, platform.model)) { builder ->
-            platform.token?.let { builder.bearerAuth(it) }
+            builder.header("x-api-key", platform.token ?: "")
             builder.header("anthropic-version", "2023-06-01")
         } ?: return null
         return RemoteContextWindowParser.anthropicMaxInputTokens(body, platform.model)
@@ -93,8 +93,9 @@ class HttpRemoteContextWindowLookup @Inject constructor(
     }
 
     private suspend fun fetchOllama(platform: PlatformV2): Int? {
-        val root = platform.apiUrl.trimEnd('/') + "/api/show"
-        val responseBody = networkClient().preparePost(root) {
+        val root = platform.apiUrl.trimEnd('/').removeSuffix("/v1")
+        val endpoint = root + "/api/show"
+        val responseBody = networkClient().preparePost(endpoint) {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("name", platform.model) }.toString())
         }.execute { response ->
