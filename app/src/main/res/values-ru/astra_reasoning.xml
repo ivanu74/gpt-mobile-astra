@@ -1,0 +1,4 @@
+<resources>
+    <string name="thinking_effort_xhigh">Очень высокий</string>
+    <string name="thinking_effort_xhigh_description">Больше времени на рассуждение, чем на высоком уровне. На одну ступень ниже максимального.</string>
+</resources>

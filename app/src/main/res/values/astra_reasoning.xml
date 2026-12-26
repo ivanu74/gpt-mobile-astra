@@ -1,0 +1,4 @@
+<resources>
+    <string name="thinking_effort_xhigh">Very high</string>
+    <string name="thinking_effort_xhigh_description">More reasoning than High, one level below Max.</string>
+</resources>
