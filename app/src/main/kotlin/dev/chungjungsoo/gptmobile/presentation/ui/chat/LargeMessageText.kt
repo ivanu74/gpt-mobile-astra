@@ -5,16 +5,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -26,13 +24,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chungjungsoo.gptmobile.R
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/**
- * Long messages stay collapsed, then scroll a window of short chunks.
- * One Text of the whole body would be measured with unbounded height inside the chat list.
- */
+private const val INLINE_MARKDOWN_CHARS = 16_000
+private const val INLINE_MARKDOWN_LINES = 200
+
 @Composable
 internal fun LargeMessageText(
     text: String,
@@ -40,32 +36,35 @@ internal fun LargeMessageText(
     modifier: Modifier = Modifier,
     contentIdentity: Any = text
 ) {
-    var expanded by rememberSaveable(contentIdentity) { mutableStateOf(false) }
-    LaunchedEffect(text, isStreaming) {
-        if (isStreaming) delay(200)
-        ChatMarkdownCache.parse(text)
+    val inline = remember(text) {
+        text.length <= INLINE_MARKDOWN_CHARS && text.count { it == '\n' } < INLINE_MARKDOWN_LINES
     }
+    var expanded by rememberSaveable(contentIdentity) { mutableStateOf(false) }
     Column(modifier = modifier) {
-        if (!expanded) {
-            val preview = remember(text, isStreaming) {
-                if (isStreaming) text.takeLast(MESSAGE_PREVIEW_CHARS) else text.take(MESSAGE_PREVIEW_CHARS)
+        if (inline) {
+            val slices = remember(text) { markdownSlices(text) }
+            slices.forEachIndexed { index, slice ->
+                key(index) {
+                    ChatMarkdown(content = slice, contentIdentity = contentIdentity to index)
+                }
             }
-            Text(
-                text = preview,
-                maxLines = 8,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyLarge
-            )
+        } else if (!expanded) {
+            val preview = remember(text) { markdownSlices(text.take(MESSAGE_PREVIEW_CHARS)) }
+            preview.forEachIndexed { index, slice ->
+                ChatMarkdown(content = slice, contentIdentity = contentIdentity to index)
+            }
             TextButton(onClick = { expanded = true }) {
                 Text(stringResource(R.string.show_more))
             }
         } else {
-            ChunkedPlainText(
-                text = text,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-            )
+            val slices by produceState(emptyList<String>(), text, isStreaming) {
+                value = withContext(Dispatchers.Default) { markdownSlices(text) }
+            }
+            LazyColumn(Modifier.fillMaxWidth().height(480.dp)) {
+                items(count = slices.size, key = { it }) { index ->
+                    ChatMarkdown(content = slices[index], contentIdentity = contentIdentity to index)
+                }
+            }
             TextButton(onClick = { expanded = false }) {
                 Text(stringResource(R.string.show_less))
             }
