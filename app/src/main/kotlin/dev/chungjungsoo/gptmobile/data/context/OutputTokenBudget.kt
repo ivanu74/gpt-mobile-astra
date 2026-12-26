@@ -72,14 +72,16 @@ fun anthropicThinkingPolicy(
         return AnthropicThinkingPolicy(config = null, betaFeatures = emptySet())
     }
 
-    privatePlaceholder
+    val supportsManualInterleaving = hasTools &&
+        (normalizedModel.contains("opus") || normalizedModel.contains("sonnet")) &&
+        MANUAL_INTERLEAVED_ANTHROPIC_MODEL_PATTERN.containsMatchIn(normalizedModel)
     return AnthropicThinkingPolicy(
         config = ThinkingConfig(
             type = "enabled",
             budgetTokens = manualThinkingBudget(effort),
             display = "summarized"
         ),
-        betaFeatures = if (usesManualInterleaving) setOf(ANTHROPIC_INTERLEAVED_THINKING_BETA) else emptySet(),
+        betaFeatures = if (supportsManualInterleaving) setOf(ANTHROPIC_INTERLEAVED_THINKING_BETA) else emptySet(),
         outputEffort = outputEffort
     )
 }
