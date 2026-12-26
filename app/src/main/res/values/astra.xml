@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="astra_launcher_name" translatable="false">GPT Mobile Astra</string>
+    <string name="astra_fast_mode">Fast Mode</string>
+    <string name="astra_fast_mode_cost">Request priority processing for Astra. OpenAI may charge a higher rate.</string>
 </resources>
