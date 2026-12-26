@@ -1,4 +1,5 @@
 <resources>
     <string name="astra_fast_mode">Быстрый режим</string>
     <string name="astra_fast_mode_cost">Запрашивать приоритетную обработку для Astra. OpenAI может взимать повышенную плату.</string>
+    <string name="astra_save_failed">Не удалось сохранить быстрый режим. Попробуйте ещё раз.</string>
 </resources>

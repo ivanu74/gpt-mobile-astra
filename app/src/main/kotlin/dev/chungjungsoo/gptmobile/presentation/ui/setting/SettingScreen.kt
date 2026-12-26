@@ -24,6 +24,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -133,10 +134,13 @@ fun SettingScreen(
                     )
                 } else {
                     platformState.forEach { platform ->
-                        PlatformItem(
-                            platform = platform,
-                            onItemClick = { onNavigateToPlatformSetting(platform.uid) }
-                        )
+                        key(platform.uid) {
+                            PlatformItem(
+                                platform = platform,
+                                onItemClick = { onNavigateToPlatformSetting(platform.uid) }
+                            )
+                            AstraFastModeSetting(platform)
+                        }
                     }
                 }
             }
