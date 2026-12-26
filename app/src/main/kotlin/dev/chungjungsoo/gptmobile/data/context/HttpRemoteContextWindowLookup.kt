@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.ModelConstants
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.network.NetworkClient
@@ -28,6 +29,10 @@ class HttpRemoteContextWindowLookup @Inject constructor(
 ) : RemoteContextWindowLookup {
     override suspend fun lookup(platform: PlatformV2): Int? = try {
         when (platform.compatibleType) {
+            ClientType.OPENAI -> ModelConstants.GPT6_CONTEXT_TOKENS.takeIf {
+                ModelConstants.isOfficialGpt6(platform.compatibleType, platform.apiUrl, platform.model)
+            }
+
             ClientType.GOOGLE -> fetchGemini(platform)
             ClientType.OPENROUTER -> fetchOpenRouter(platform)
             ClientType.OLLAMA -> fetchOllama(platform)
@@ -74,7 +79,7 @@ class HttpRemoteContextWindowLookup @Inject constructor(
 
     private suspend fun fetchAnthropic(platform: PlatformV2): Int? {
         val body = get(modelsUrl(platform, platform.model)) { builder ->
-            builder.header("x-api-key", platform.token ?: "")
+            platform.token?.let { builder.bearerAuth(it) }
             builder.header("anthropic-version", "2023-06-01")
         } ?: return null
         return RemoteContextWindowParser.anthropicMaxInputTokens(body, platform.model)
@@ -88,9 +93,8 @@ class HttpRemoteContextWindowLookup @Inject constructor(
     }
 
     private suspend fun fetchOllama(platform: PlatformV2): Int? {
-        val root = platform.apiUrl.trimEnd('/').removeSuffix("/v1")
-        val endpoint = root + "/api/show"
-        val responseBody = networkClient().preparePost(endpoint) {
+        val root = platform.apiUrl.trimEnd('/') + "/api/show"
+        val responseBody = networkClient().preparePost(root) {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject { put("name", platform.model) }.toString())
         }.execute { response ->
