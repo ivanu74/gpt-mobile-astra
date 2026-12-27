@@ -12,6 +12,7 @@ import dev.chungjungsoo.gptmobile.data.context.PreparedContext
 import dev.chungjungsoo.gptmobile.data.context.anthropicThinkingPolicy
 import dev.chungjungsoo.gptmobile.data.context.resolvedOutputTokenCap
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
+import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.common.MessageContent
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.common.MessageRole
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.common.ToolResultContent as AnthropicToolResultContent
@@ -48,6 +49,7 @@ import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseInputContent
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseInputItem
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseInputMessage
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
+import dev.chungjungsoo.gptmobile.data.dto.openai.request.withWebSearch
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseCompletedEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseCreatedEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseFailedEvent
@@ -67,6 +69,7 @@ import dev.chungjungsoo.gptmobile.data.network.ProviderRequestConfig
 import dev.chungjungsoo.gptmobile.data.repository.GroqReasoningParser
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -78,7 +81,8 @@ import kotlinx.serialization.json.put
 
 class OpenAIResponsesAdapter @Inject constructor(
     private val api: OpenAIAPI,
-    private val attachmentEncoder: ProviderAttachmentEncoder
+    private val attachmentEncoder: ProviderAttachmentEncoder,
+    private val webSearchStore: WebSearchStore? = null
 ) {
     suspend fun openSession(
         turns: List<ConversationTurn>,
@@ -86,6 +90,8 @@ class OpenAIResponsesAdapter @Inject constructor(
         prepared: PreparedContext? = null,
         onUnconfirmedRemoteCancellation: (suspend (responseId: String) -> Unit)? = null
     ): AgentProviderSession {
+        // Auxiliary summarization sessions have no prepared chat context.
+        val search = prepared != null && webSearchStore?.enabled(platform)?.first() == true
         val encodedTail = attachmentEncoder.responsesInput(turns, platform.uid)
         val nativeItems = parseOpenAiNativeItems(prepared?.nativeItemsJson)
         val initialInput: List<ResponseInputItem> = if (nativeItems.isNotEmpty()) nativeItems + encodedTail else encodedTail
@@ -130,7 +136,7 @@ class OpenAIResponsesAdapter @Inject constructor(
                     tools = tools.takeIf { it.isNotEmpty() }?.map { definition ->
                         ResponseFunctionTool(definition.name, definition.description, definition.inputSchema)
                     }
-                )
+                ).withWebSearch(platform, search)
                 val assembler = OpenAIResponsesEventAssembler()
                 var failed = false
                 api.streamResponses(request, platform.timeout, config).collect { event ->

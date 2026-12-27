@@ -20,6 +20,7 @@ import dev.chungjungsoo.gptmobile.data.database.dao.CompactionDao
 import dev.chungjungsoo.gptmobile.data.database.dao.MessageDao
 import dev.chungjungsoo.gptmobile.data.database.dao.MessageV2Dao
 import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
+import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
 import dev.chungjungsoo.gptmobile.data.localruntime.LocalRuntime
 import dev.chungjungsoo.gptmobile.data.network.AnthropicAPI
@@ -70,7 +71,8 @@ object ChatRepositoryModule {
         networkClient: NetworkClient,
         localModelReplacementCoordinator: LocalModelReplacementCoordinator,
         modelCapacityCache: ModelCapacityCache,
-        fastModeStore: AstraFastModeStore
+        fastModeStore: AstraFastModeStore,
+        webSearchStore: WebSearchStore
     ): ChatRepository = AstraChatRepository(
         ChatRepositoryImpl(
             context,
@@ -97,7 +99,8 @@ object ChatRepositoryModule {
             RoomCompactionStore(compactionDao),
             HttpRemoteContextWindowLookup(networkClient),
             localModelReplacementCoordinator,
-            modelCapacityCache
+            modelCapacityCache,
+            webSearchStore
         )
     )
 }

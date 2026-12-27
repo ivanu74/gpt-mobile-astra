@@ -60,7 +60,7 @@ data class ResponsesRequest(
 
     @SerialName("tools")
     @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val tools: List<ResponseFunctionTool>? = null,
+    val tools: List<ResponseTool>? = null,
 
     @SerialName("service_tier")
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -68,6 +68,14 @@ data class ResponsesRequest(
 )
 
 @Serializable
+sealed interface ResponseTool
+
+@Serializable
+@SerialName("web_search")
+data object ResponseWebSearch : ResponseTool
+
+@Serializable
+@SerialName("function")
 data class ResponseFunctionTool(
     @SerialName("name")
     val name: String,
@@ -76,11 +84,8 @@ data class ResponseFunctionTool(
     val description: String,
 
     @SerialName("parameters")
-    val parameters: JsonObject,
-
-    @SerialName("type")
-    val type: String = "function"
-)
+    val parameters: JsonObject
+) : ResponseTool
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable

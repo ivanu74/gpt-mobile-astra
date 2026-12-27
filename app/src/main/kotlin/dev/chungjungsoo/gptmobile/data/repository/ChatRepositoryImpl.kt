@@ -63,6 +63,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.ToolEvent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveContent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
+import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.dto.ApiState
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
 import dev.chungjungsoo.gptmobile.data.localruntime.LocalRuntime
@@ -116,10 +117,11 @@ class ChatRepositoryImpl @Inject constructor(
     private val compactionStore: CompactionStore,
     private val remoteContextWindowLookup: RemoteContextWindowLookup,
     private val localModelReplacementCoordinator: LocalModelReplacementCoordinator = LocalModelReplacementCoordinator(),
-    modelCapacityCache: ModelCapacityCache = ModelCapacityCache()
+    modelCapacityCache: ModelCapacityCache = ModelCapacityCache(),
+    webSearchStore: WebSearchStore? = null
 ) : ChatRepository {
     private val providerAttachmentEncoder = ProviderAttachmentEncoder(context)
-    private val openAIResponsesAdapter = OpenAIResponsesAdapter(openAIAPI, providerAttachmentEncoder)
+    private val openAIResponsesAdapter = OpenAIResponsesAdapter(openAIAPI, providerAttachmentEncoder, webSearchStore)
     private val openAICompatibleAdapter = OpenAICompatibleAdapter(openAIAPI, groqAPI, providerAttachmentEncoder)
     private val mistralAdapter = MistralAdapter(openAIAPI, providerAttachmentEncoder)
     private val anthropicMessagesAdapter = AnthropicMessagesAdapter(anthropicAPI, providerAttachmentEncoder)
