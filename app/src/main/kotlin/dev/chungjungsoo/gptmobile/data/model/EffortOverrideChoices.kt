@@ -5,8 +5,14 @@ import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 internal fun usesAstraEfforts(clientType: ClientType, model: String): Boolean =
     clientType == ClientType.OPENAI && model == "gpt-6.3-astra"
 
-internal val legacyEfforts = ThinkingEffort.entries.filterNot { it.storageValue == "xhigh" }
-internal val astraEfforts = ThinkingEffort.entries.filterNot { it == ThinkingEffort.MINIMAL }
+internal val legacyEfforts = ThinkingEffort.entries.filterNot { it == ThinkingEffort.XHIGH }
+internal val astraEfforts = listOf(
+    ThinkingEffort.LOW,
+    ThinkingEffort.MEDIUM,
+    ThinkingEffort.HIGH,
+    ThinkingEffort.XHIGH,
+    ThinkingEffort.MAX
+)
 
 // Manual configuration can narrow Astra's fixed set. Other providers retain
 // their original ability to override the automatically detected choices.
