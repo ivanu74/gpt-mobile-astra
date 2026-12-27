@@ -12,7 +12,9 @@ import dev.chungjungsoo.gptmobile.data.dto.openai.request.ReasoningConfig
 fun applyChatThinkingEffort(platform: PlatformV2, chatThinkingEffort: String?): PlatformV2 {
     val override = ThinkingEffort.fromStorageOrNull(chatThinkingEffort) ?: return platform
     if (override.storageValue == platform.thinkingEffort) return platform
-    return platform.copy(thinkingEffort = override.storageValue)
+    return platform.copy(thinkingEffort = override.storageValue).also {
+        it.omitThinkingEffort = platform.omitThinkingEffort
+    }
 }
 
 fun requestThinkingEffort(platform: PlatformV2): ThinkingEffort? {
@@ -34,7 +36,7 @@ fun thinkingEffortSuppressed(platform: PlatformV2): Boolean =
 fun offeredThinkingEfforts(platform: PlatformV2): List<ThinkingEffort> {
     if (platform.compatibleType == ClientType.LITERT_LM) return emptyList()
     if (thinkingEffortSuppressed(platform)) return emptyList()
-    parseSupportedEffortOverride(platform.supportedEffortLevels)?.let { return it }
+    effectiveEffortOverride(platform)?.let { return it }
     return automaticOfferedThinkingEfforts(platform.compatibleType, platform.model)
 }
 
@@ -49,8 +51,11 @@ fun parseSupportedEffortOverride(stored: String?): List<ThinkingEffort>? {
 
 fun nearestThinkingEffort(stored: ThinkingEffort, offered: List<ThinkingEffort>): ThinkingEffort {
     if (offered.isEmpty() || stored in offered) return stored
+    // Preserve the original distances for models without the extra step.
+    val scale = if (stored == ThinkingEffort.XHIGH || ThinkingEffort.XHIGH in offered) ThinkingEffort.entries else legacyEfforts
+    val position = scale.indexOf(stored)
     return offered.minWith(
-        compareBy<ThinkingEffort> { effort -> kotlin.math.abs(effort.ordinal - stored.ordinal) }
+        compareBy<ThinkingEffort> { effort -> kotlin.math.abs(scale.indexOf(effort) - position) }
             .thenByDescending { effort -> effort.ordinal }
     )
 }
@@ -143,6 +148,7 @@ fun thinkingEffortControlState(
             rejectedByModel = rejectedByModel
         )
     }
+    val storedBases = active.map { ThinkingEffort.fromStorage(it.thinkingEffort) }.distinct()
     val effectiveBases = active.map { platform ->
         nearestThinkingEffort(ThinkingEffort.fromStorage(platform.thinkingEffort), offeredThinkingEfforts(platform))
     }.distinct()
@@ -156,7 +162,7 @@ fun thinkingEffortControlState(
         followsProfileDefault = true,
         status = ThinkingEffortControlStatus.ADJUSTABLE,
         offered = offered,
-        storedEffort = effectiveBases.singleOrNull(),
+        storedEffort = storedBases.singleOrNull(),
         adjustedToNearest = adjusted,
         rejectedByModel = rejectedByModel
     )
@@ -266,7 +272,7 @@ fun anthropicOutputEffort(model: String, effort: ThinkingEffort): String? {
     return when (effort) {
         ThinkingEffort.MINIMAL, ThinkingEffort.LOW -> "low"
         ThinkingEffort.MEDIUM -> "medium"
-        ThinkingEffort.HIGH -> "high"
+        ThinkingEffort.HIGH, ThinkingEffort.XHIGH -> "high"
         ThinkingEffort.MAX -> if (supportsAnthropicMaxEffort(model)) "max" else "high"
     }
 }
@@ -275,7 +281,7 @@ fun manualThinkingBudget(effort: ThinkingEffort): Int = when (effort) {
     ThinkingEffort.MINIMAL -> 1_024
     ThinkingEffort.LOW -> 2_048
     ThinkingEffort.MEDIUM -> 10_000
-    ThinkingEffort.HIGH -> 16_000
+    ThinkingEffort.HIGH, ThinkingEffort.XHIGH -> 16_000
     ThinkingEffort.MAX -> 32_000
 }
 
@@ -308,6 +314,7 @@ internal fun openAiReasoningEffort(model: String, effort: ThinkingEffort): Strin
         ThinkingEffort.LOW -> listOf("low", "medium", "high")
         ThinkingEffort.MEDIUM -> listOf("medium", "high", "low")
         ThinkingEffort.HIGH -> listOf("high", "medium", "xhigh", "max", "low")
+        ThinkingEffort.XHIGH -> listOf("xhigh", "high", "max", "medium", "low")
         ThinkingEffort.MAX -> listOf("max", "xhigh", "high", "medium", "low")
     }
     return preferred.first { candidate -> candidate in supported }
@@ -327,6 +334,7 @@ private val GENERIC_EFFORTS = listOf(ThinkingEffort.LOW, ThinkingEffort.MEDIUM, 
 
 private fun openAiOfferedEfforts(model: String): List<ThinkingEffort> {
     if (!supportsOpenAiReasoningEffort(model)) return emptyList()
+    if (usesAstraEfforts(ClientType.OPENAI, model)) return astraEfforts
     val wire = openAiSupportedEfforts(model)
     return ThinkingEffort.entries.filter { effort ->
         when (effort) {
@@ -334,6 +342,7 @@ private fun openAiOfferedEfforts(model: String): List<ThinkingEffort> {
             ThinkingEffort.LOW -> "low" in wire
             ThinkingEffort.MEDIUM -> "medium" in wire
             ThinkingEffort.HIGH -> "high" in wire
+            ThinkingEffort.XHIGH -> false
             ThinkingEffort.MAX -> "max" in wire || "xhigh" in wire
         }
     }
@@ -341,7 +350,7 @@ private fun openAiOfferedEfforts(model: String): List<ThinkingEffort> {
 
 private fun anthropicOfferedEfforts(model: String): List<ThinkingEffort> {
     if (!supportsAnthropicThinkingAdjustment(model)) return emptyList()
-    if (!supportsAnthropicOutputEffort(model)) return ThinkingEffort.entries
+    if (!supportsAnthropicOutputEffort(model)) return legacyEfforts
     val levels = mutableListOf(ThinkingEffort.LOW, ThinkingEffort.MEDIUM, ThinkingEffort.HIGH)
     if (supportsAnthropicMaxEffort(model)) levels += ThinkingEffort.MAX
     return levels
@@ -350,7 +359,7 @@ private fun anthropicOfferedEfforts(model: String): List<ThinkingEffort> {
 private fun geminiOfferedEfforts(model: String): List<ThinkingEffort> {
     when (geminiThinkingMode(model)) {
         null -> return emptyList()
-        GeminiThinkingMode.BUDGET -> return ThinkingEffort.entries
+        GeminiThinkingMode.BUDGET -> return legacyEfforts
         GeminiThinkingMode.LEVEL -> Unit
     }
     val wire = geminiSupportedLevels(model)
@@ -413,6 +422,7 @@ private val EFFORT_VALUE_ERRORS = listOf(
 
 private fun openAiSupportedEfforts(model: String): Set<String> {
     val normalized = model.lowercase()
+    if (usesAstraEfforts(ClientType.OPENAI, model)) return OPENAI_MAX_EFFORTS
     if (normalized.contains("gpt-5.2-pro")) return setOf("medium", "high", "xhigh")
     if (normalized.contains("gpt-5-pro") || normalized.contains("gpt-5.0-pro")) return setOf("high")
     if (OPENAI_O_SERIES.containsMatchIn(normalized)) return setOf("low", "medium", "high")
@@ -456,7 +466,7 @@ private fun geminiThinkingLevel(model: String, effort: ThinkingEffort): String {
         ThinkingEffort.MINIMAL -> listOf("MINIMAL", "LOW", "MEDIUM", "HIGH")
         ThinkingEffort.LOW -> listOf("LOW", "MEDIUM", "MINIMAL", "HIGH")
         ThinkingEffort.MEDIUM -> listOf("MEDIUM", "HIGH", "LOW", "MINIMAL")
-        ThinkingEffort.HIGH, ThinkingEffort.MAX -> listOf("HIGH", "MEDIUM", "LOW", "MINIMAL")
+        ThinkingEffort.HIGH, ThinkingEffort.XHIGH, ThinkingEffort.MAX -> listOf("HIGH", "MEDIUM", "LOW", "MINIMAL")
     }
     return preferred.first { candidate -> candidate in supported }
 }
@@ -475,7 +485,7 @@ private fun geminiThinkingBudget(model: String, effort: ThinkingEffort): Int {
         ThinkingEffort.MINIMAL -> minimum
         ThinkingEffort.LOW -> 2_048
         ThinkingEffort.MEDIUM -> 8_192
-        ThinkingEffort.HIGH -> 16_384
+        ThinkingEffort.HIGH, ThinkingEffort.XHIGH -> 16_384
         ThinkingEffort.MAX -> maximum
     }
     return raw.coerceIn(minimum, maximum)

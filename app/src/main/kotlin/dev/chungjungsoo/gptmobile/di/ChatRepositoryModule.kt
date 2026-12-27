@@ -19,6 +19,7 @@ import dev.chungjungsoo.gptmobile.data.database.dao.ChatRoomV2Dao
 import dev.chungjungsoo.gptmobile.data.database.dao.CompactionDao
 import dev.chungjungsoo.gptmobile.data.database.dao.MessageDao
 import dev.chungjungsoo.gptmobile.data.database.dao.MessageV2Dao
+import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
 import dev.chungjungsoo.gptmobile.data.localruntime.LocalRuntime
 import dev.chungjungsoo.gptmobile.data.network.AnthropicAPI
@@ -26,6 +27,8 @@ import dev.chungjungsoo.gptmobile.data.network.GoogleAPI
 import dev.chungjungsoo.gptmobile.data.network.GroqAPI
 import dev.chungjungsoo.gptmobile.data.network.NetworkClient
 import dev.chungjungsoo.gptmobile.data.network.OpenAIAPI
+import dev.chungjungsoo.gptmobile.data.repository.AstraChatApi
+import dev.chungjungsoo.gptmobile.data.repository.AstraChatRepository
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepository
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepositoryImpl
 import dev.chungjungsoo.gptmobile.data.repository.LocalModelRepository
@@ -66,32 +69,35 @@ object ChatRepositoryModule {
         compactionDao: CompactionDao,
         networkClient: NetworkClient,
         localModelReplacementCoordinator: LocalModelReplacementCoordinator,
-        modelCapacityCache: ModelCapacityCache
-    ): ChatRepository = ChatRepositoryImpl(
-        context,
-        chatRoomDao,
-        messageDao,
-        chatRoomV2Dao,
-        messageV2Dao,
-        chatPlatformModelV2Dao,
-        agentPersistenceDao,
-        agentRunDao,
-        settingRepository,
-        openAIAPI,
-        groqAPI,
-        anthropicAPI,
-        googleAPI,
-        attachmentUploadCoordinator,
-        contextBuilder,
-        agentToolResolver,
-        toolEventRecorder,
-        localRuntime,
-        localModelRepository,
-        modelCatalogRepository,
-        deviceSocModel,
-        RoomCompactionStore(compactionDao),
-        HttpRemoteContextWindowLookup(networkClient),
-        localModelReplacementCoordinator,
-        modelCapacityCache
+        modelCapacityCache: ModelCapacityCache,
+        fastModeStore: AstraFastModeStore
+    ): ChatRepository = AstraChatRepository(
+        ChatRepositoryImpl(
+            context,
+            chatRoomDao,
+            messageDao,
+            chatRoomV2Dao,
+            messageV2Dao,
+            chatPlatformModelV2Dao,
+            agentPersistenceDao,
+            agentRunDao,
+            settingRepository,
+            AstraChatApi(openAIAPI, fastModeStore),
+            groqAPI,
+            anthropicAPI,
+            googleAPI,
+            attachmentUploadCoordinator,
+            contextBuilder,
+            agentToolResolver,
+            toolEventRecorder,
+            localRuntime,
+            localModelRepository,
+            modelCatalogRepository,
+            deviceSocModel,
+            RoomCompactionStore(compactionDao),
+            HttpRemoteContextWindowLookup(networkClient),
+            localModelReplacementCoordinator,
+            modelCapacityCache
+        )
     )
 }

@@ -85,9 +85,9 @@ import dev.chungjungsoo.gptmobile.data.localruntime.LocalAccelerators
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.automaticOfferedThinkingEfforts
+import dev.chungjungsoo.gptmobile.data.model.effectiveEffortOverride
 import dev.chungjungsoo.gptmobile.data.model.nearestThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.offeredThinkingEfforts
-import dev.chungjungsoo.gptmobile.data.model.parseSupportedEffortOverride
 import dev.chungjungsoo.gptmobile.data.model.platformThinkingEffortEditable
 import dev.chungjungsoo.gptmobile.data.model.requestThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.supportsAnthropicThinkingAdjustment
@@ -873,7 +873,7 @@ private fun thinkingEffortSettingDescription(platform: PlatformV2): String {
 
 @Composable
 private fun supportedEffortLevelsDescription(platform: PlatformV2): String {
-    val override = parseSupportedEffortOverride(platform.supportedEffortLevels)
+    val override = effectiveEffortOverride(platform)
     val levels = override ?: automaticOfferedThinkingEfforts(platform.compatibleType, platform.model)
     val names = thinkingEffortNames(levels)
     if (override == null) {
@@ -897,6 +897,7 @@ internal fun thinkingEffortLabel(effort: ThinkingEffort): String = when (effort)
     ThinkingEffort.LOW -> stringResource(R.string.thinking_effort_low)
     ThinkingEffort.MEDIUM -> stringResource(R.string.thinking_effort_medium)
     ThinkingEffort.HIGH -> stringResource(R.string.thinking_effort_high)
+    ThinkingEffort.XHIGH -> stringResource(R.string.thinking_effort_xhigh)
     ThinkingEffort.MAX -> stringResource(R.string.thinking_effort_max)
 }
 

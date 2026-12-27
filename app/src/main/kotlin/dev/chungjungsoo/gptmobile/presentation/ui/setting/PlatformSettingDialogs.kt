@@ -45,9 +45,10 @@ import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.model.GeminiSafetySettings
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.automaticOfferedThinkingEfforts
+import dev.chungjungsoo.gptmobile.data.model.effectiveEffortOverride
+import dev.chungjungsoo.gptmobile.data.model.effortOverrideChoices
 import dev.chungjungsoo.gptmobile.data.model.nearestThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.offeredThinkingEfforts
-import dev.chungjungsoo.gptmobile.data.model.parseSupportedEffortOverride
 import dev.chungjungsoo.gptmobile.data.model.thinkingEffortSuppressed
 import dev.chungjungsoo.gptmobile.presentation.common.PlatformCheckBoxItem
 import dev.chungjungsoo.gptmobile.presentation.common.RadioItem
@@ -291,10 +292,10 @@ private fun SupportedEffortLevelsPickerDialog(
     onAllowEffortAgain: () -> Unit
 ) {
     val automaticLevels = automaticOfferedThinkingEfforts(platform.compatibleType, platform.model)
-    var useAutomatic by remember { mutableStateOf(platform.supportedEffortLevels == null) }
+    var useAutomatic by remember { mutableStateOf(effectiveEffortOverride(platform) == null) }
     var selected by remember {
         mutableStateOf(
-            (parseSupportedEffortOverride(platform.supportedEffortLevels) ?: automaticLevels).toSet()
+            (effectiveEffortOverride(platform) ?: automaticLevels).toSet()
         )
     }
     val configuration = LocalWindowInfo.current
@@ -324,7 +325,7 @@ private fun SupportedEffortLevelsPickerDialog(
                     description = thinkingEffortNames(automaticLevels),
                     onClickEvent = { useAutomatic = !useAutomatic }
                 )
-                ThinkingEffort.entries.forEach { effort ->
+                effortOverrideChoices(platform).forEach { effort ->
                     PlatformCheckBoxItem(
                         selected = effort in selected,
                         enabled = !useAutomatic,
@@ -368,6 +369,7 @@ private fun thinkingEffortDescription(effort: ThinkingEffort): String = when (ef
     ThinkingEffort.LOW -> stringResource(R.string.thinking_effort_low_description)
     ThinkingEffort.MEDIUM -> stringResource(R.string.thinking_effort_medium_description)
     ThinkingEffort.HIGH -> stringResource(R.string.thinking_effort_high_description)
+    ThinkingEffort.XHIGH -> stringResource(R.string.thinking_effort_xhigh_description)
     ThinkingEffort.MAX -> stringResource(R.string.thinking_effort_max_description)
 }
 
