@@ -42,6 +42,8 @@ import dev.chungjungsoo.gptmobile.data.database.entity.resetActiveRevision
 import dev.chungjungsoo.gptmobile.data.database.entity.selectRevision
 import dev.chungjungsoo.gptmobile.data.database.entity.snapshotLatestAssistantRevision
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelStatus
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
+import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.applyChatThinkingEffort
 import dev.chungjungsoo.gptmobile.data.repository.AttachmentUploadCoordinator
@@ -556,6 +558,15 @@ class ChatViewModel @Inject constructor(
             updatedIndex[assistantIndex] = platformIndex
             updatedIndex
         }
+    }
+
+    internal fun addSelectedDocument(document: ChatAttachment): Boolean {
+        if (!AstraDocuments.isDocument(document) || pendingQuestionText != null) return false
+        val profiles = _enabledPlatformsInApp.value.associateBy { it.uid }
+        if (enabledPlatformsInChat.isEmpty() || enabledPlatformsInChat.any { profiles[it]?.let(AstraDocuments::supports) != true }) return false
+        val current = _selectedAttachments.value
+        if (document.sizeBytes !in 1L..documentBudget(current)) return false
+        return _selectedAttachments.compareAndSet(current, current + importedDraft(document))
     }
 
     fun addSelectedFile(filePath: String) {
