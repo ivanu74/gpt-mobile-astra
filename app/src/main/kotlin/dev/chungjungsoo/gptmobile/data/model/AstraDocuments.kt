@@ -28,6 +28,19 @@ internal object AstraDocuments {
     fun supports(platform: PlatformV2): Boolean = platform.compatibleType == ClientType.OPENAI &&
         ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)
 
+    fun isDocument(attachment: ChatAttachment): Boolean =
+        !attachment.mimeType.startsWith("image/", ignoreCase = true) && mimeType(attachment.resolvedDisplayName) != null
+
+    fun validateRequest(attachments: List<ChatAttachment>, platform: PlatformV2) {
+        if (attachments.none(::isDocument)) return
+        check(supports(platform)) { "Documents require the official OpenAI endpoint." }
+        var remaining = MAX_BYTES
+        for (attachment in attachments) {
+            check(attachment.sizeBytes in 1L..remaining) { "Attachments must be nonempty and total less than 50 MB." }
+            remaining -= attachment.sizeBytes
+        }
+    }
+
     fun mimeType(name: String): String? {
         val extension = name.substringAfterLast('.', "").lowercase()
         return if (extension in plainText) "text/plain" else types[extension]
@@ -37,7 +50,7 @@ internal object AstraDocuments {
     fun uploadName(name: String): String {
         val extension = name.substringAfterLast('.', "").lowercase()
         val safeName = name.take(120).replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        return if (extension in plainText && extension != "txt") "$safeName.txt" else "${safeName.substringBeforeLast('.') }.$extension"
+        return if (extension in plainText && extension != "txt") "$safeName.txt" else "${safeName.substringBeforeLast('.')}.$extension"
     }
 
     // The caller owns the stream. Never trust the picker-reported size or use its name as a path.

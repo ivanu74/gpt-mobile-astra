@@ -23,6 +23,7 @@ import dev.chungjungsoo.gptmobile.data.dto.openai.request.ChatMessage
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseContentPart
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseInputContent
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseInputMessage
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.AttachmentRemoteType
 import dev.chungjungsoo.gptmobile.data.repository.sendableAssistantContent
 import dev.chungjungsoo.gptmobile.data.repository.validateResponseInputPartsOrThrow
@@ -117,11 +118,12 @@ class ProviderAttachmentEncoder @Inject constructor(
         platformUid: String
     ): ResponseInputMessage {
         val text = message.modelVisibleText(isUser)
-        val images = message.attachments.filter { attachment ->
+        val inputs = message.attachments.filter { attachment ->
+            if (isUser && AstraDocuments.isDocument(attachment)) return@filter true
             val filePath = attachment.preparedFilePath.ifBlank { attachment.localFilePath }
             FileUtils.isImage(attachment.mimeType.ifBlank { FileUtils.getMimeType(context, filePath) })
         }
-        if (images.isEmpty()) {
+        if (inputs.isEmpty()) {
             return ResponseInputMessage(
                 role = if (isUser) "user" else "assistant",
                 content = ResponseInputContent.text(text)
@@ -130,7 +132,11 @@ class ProviderAttachmentEncoder @Inject constructor(
 
         val parts = buildList {
             if (text.isNotBlank()) add(ResponseContentPart.text(text))
-            images.forEach { attachment ->
+            inputs.forEach { attachment ->
+                if (isUser && AstraDocuments.isDocument(attachment)) {
+                    add(attachment.documentPart(platformUid))
+                    return@forEach
+                }
                 val providerRef = attachment.providerRefFor(platformUid)
                 if (providerRef?.remoteType == AttachmentRemoteType.OPENAI_FILE) {
                     add(ResponseContentPart.imageFile(providerRef.remoteId))
