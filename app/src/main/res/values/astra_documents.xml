@@ -1,0 +1,5 @@
+<resources>
+    <string name="astra_attach_document">Attach a document or source file</string>
+    <string name="astra_remove_document">Remove %1$s</string>
+    <string name="astra_document_error">Could not attach the file. Check the format and access. Files must be nonempty and total less than 50 MB.</string>
+</resources>

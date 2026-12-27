@@ -1,0 +1,5 @@
+<resources>
+    <string name="astra_attach_document">Прикрепить документ или исходный код</string>
+    <string name="astra_remove_document">Убрать файл %1$s</string>
+    <string name="astra_document_error">Не удалось прикрепить файл. Проверьте формат и доступ. Файлы не должны быть пустыми, а их общий размер должен быть меньше 50 МБ.</string>
+</resources>
