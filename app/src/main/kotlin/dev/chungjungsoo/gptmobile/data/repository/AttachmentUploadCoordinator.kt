@@ -5,6 +5,7 @@ import dev.chungjungsoo.gptmobile.data.ModelConstants
 import dev.chungjungsoo.gptmobile.data.context.ConversationTurn
 import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.AttachmentProviderRef
 import dev.chungjungsoo.gptmobile.data.model.AttachmentRemoteType
 import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
@@ -42,6 +43,7 @@ class AttachmentUploadCoordinator @Inject constructor(
 
     suspend fun ensureMessageAttachmentsForPlatform(message: MessageV2, platform: PlatformV2): MessageV2 {
         if (message.attachments.isEmpty()) return message
+        AstraDocuments.validateRequest(message.attachments, platform)
         val config = ProviderRequestConfig(platform.apiUrl, platform.token)
         val updatedAttachments = when (platform.compatibleType) {
             ClientType.OPENAI -> message.attachments.map { ensureOpenAIRef(it, platform.uid, config) }
@@ -122,9 +124,10 @@ class AttachmentUploadCoordinator @Inject constructor(
             return attachment
         }
 
+        val name = attachment.resolvedDisplayName
         val uploadFile = openAIAPI.uploadFile(
             filePath = resolveUploadFilePath(attachment),
-            fileName = attachment.resolvedDisplayName,
+            fileName = if (AstraDocuments.isDocument(attachment)) AstraDocuments.uploadName(name) else name,
             mimeType = resolveMimeType(attachment),
             config = config
         )

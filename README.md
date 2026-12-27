@@ -1,97 +1,74 @@
 <div align="center">
 
-<img width="200" height="200" style="display: block;" src="./images/logo.png">
+<img width="200" height="200" src="./images/logo.png" alt="GPT Mobile logo">
 
-# GPT Mobile
+# GPT Mobile Astra
 
-## Multi-provider AI chat and optional on-device agents for Android.
+An Android chat app for using your own API keys, comparing models, and asking questions about documents.
 
-<p>
-  <a href="https://mailchi.mp/kotlinweekly/kotlin-weekly-431"><img alt="Kotlin Weekly" src="https://img.shields.io/badge/Kotlin%20Weekly-%23431-blue"/></a>
-  <img alt="Android" src="https://img.shields.io/badge/Platform-Android-green.svg"/>
-  <img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Taewan-P/gpt_mobile/release-build.yml">
-  <a href="https://hosted.weblate.org/engage/gptmobile/"><img src="https://hosted.weblate.org/widget/gptmobile/gptmobile/svg-badge.svg" alt="Translation status" /></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/"><img alt="GitHub Releases Total Downloads" src="https://img.shields.io/github/downloads/Taewan-P/gpt_mobile/total?label=Downloads&logo=github"/></a>
-  <a href="https://github.com/Taewan-P/gpt_mobile/releases/latest/"><img alt="GitHub Releases (latest by date)" src="https://img.shields.io/github/v/release/Taewan-P/gpt_mobile?color=black&label=Stable&logo=github"/></a>
-</p>
-
+[![Android 12+](https://img.shields.io/badge/Android-12%2B-green)](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml)
 
 </div>
 
+Astra is an independent fork of [GPT Mobile](https://github.com/Taewan-P/gpt_mobile). It adds controls for OpenAI reasoning and priority processing while retaining support for other providers and optional on-device models. The app uses Kotlin, Jetpack Compose, and Material 3.
+
+## Install and update
+
+1. Open [GPT Mobile Astra Release](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml) while signed in to GitHub.
+2. Choose a successful run on `main` and download the `GPT-Mobile-Astra-release-<number>` artifact, if available. Do not use `unsigned-release`.
+3. Extract the archive and install the `.apk` file on an Android 12 or newer device.
+
+Astra uses the package ID `dev.chungjungsoo.gptmobile.astra`, so it can run alongside the original GPT Mobile app. To update Astra without uninstalling it, install a newer APK signed with the same release key. The original app's store listings do not distribute Astra updates.
+
+## Start a chat
+
+Open **Settings**, add a provider profile, enter your API key for hosted models, and choose a model. Enable the profile and select it when starting a chat. Select multiple profiles to compare their replies to the same message. Each hosted provider may bill you separately.
+
+Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Ollama, and OpenRouter. You can also configure custom API endpoints and model IDs. Model availability and supported features depend on the provider and your account.
+
+## OpenAI controls
+
+- **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.
+- **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat.
+- **Fast Mode:** Turn this on for an eligible Astra profile to request priority processing (`service_tier: priority`) from the official OpenAI API. It is off by default and may cost more. The setting applies only to that profile.
+
+## Attach documents
+
+In a chat where every selected profile uses the official OpenAI API, tap the document icon next to the image attachment button. Choose a file, check its name and size, then send it with or without a question. You can include images in the same message.
+
+- **Documents:** PDF, Word (`.doc`, `.docx`), Excel (`.xls`, `.xlsx`), and PowerPoint (`.ppt`, `.pptx`).
+- **Data and text:** CSV, TSV, Markdown, plain text, JSON, XML, YAML, and TOML.
+- **Source files:** Kotlin, Java, Python, JavaScript, TypeScript, C, C++, and other supported extensions.
+
+Files must be nonempty. For requests containing documents, attachments must total **less than 50 MB**, including images and earlier attachments still in the request. The selected model must support the file type.
+
+When you send a document, Astra uploads a copy to the OpenAI Files API and passes its file ID to the Responses API. Removing a local copy does not delete a file already uploaded to OpenAI.
+
+## Other features
+
+- Customize the system prompt and sampling settings where supported.
+- Use dark mode, dynamic colors, and per-app language settings on Android 13 or newer.
+- Assign optional tools per profile: web search via Firecrawl, Perplexity, or Exa, URL reading, and MCP servers over Streamable HTTP.
+- Follow tool calls, review saved traces, and cancel active runs. Tools are off until assigned.
+
+## Privacy
+
+Astra stores chat history locally. Hosted chats send messages and relevant attachments to the providers you select. Assigned tools may receive data needed to perform their tasks. Credentials are encrypted using Android Keystore and excluded from backup and export.
+
+Opening a profile's Tools dialog may contact every saved MCP server for discovery, including servers not assigned to that profile. Requests may include the server's bearer or OAuth credential.
+
+See [Agent tools, privacy, and security](docs/agent-tools.md) for details.
 
 ## Screenshots
 
-<div align="center">
+These screenshots show the original GPT Mobile interface. Astra's controls may differ.
 
-<img style="display: block;" src="./images/screenshots.webp">
+![GPT Mobile chat and settings screens](./images/screenshots.webp)
 
-</div>
+## Contributing
 
-## Features
-
-- **Chat with multiple models at once**
-  - Uses official APIs for each platforms
-  - Supported platforms:
-    - OpenAI GPT
-    - Anthropic Claude
-    - Google Gemini
-    - Groq
-    - Ollama
-  - Can customize temperature, top p (Nucleus sampling), and system prompt
-  - Custom API URLs, Custom Models are also supported
-- **Optional agent tools per provider profile**
-  - Native tool calling with OpenAI, OpenAI-compatible/Groq, Anthropic, and Gemini
-  - Firecrawl, Perplexity, or Exa web search and hardened URL reading
-  - MCP Streamable HTTP servers with public, bearer, or OAuth authentication
-  - Parallel runs, persistent traces, cancellation, and foreground progress
-  - Existing and newly migrated profiles remain chat-only until tools are assigned
-- Local chat history
-  - Chat history is **only saved locally**
-  - Credentials are encrypted with Android Keystore and excluded from backup/export
-  - During chats, requests go only to selected model providers and assigned tools. Opening a profile's Tools dialog may contact every saved MCP server for discovery and may include its bearer or OAuth credential.
-- [Material You](https://m3.material.io/) style UI, Icons
-  - Supports dark mode, system dynamic theming **without Activity restart**
-- Per app language setting for Android 13+
-- 100% Kotlin, Jetpack Compose, Single Activity, [Modern App Architecture](https://developer.android.com/topic/architecture#modern-app-architecture) in Android developers documentation
-
-
-## Agent documentation
-
-See [Agent tools, privacy, and security](docs/agent-tools.md) and the [0.8.0 release notes](docs/release-notes-v0.8.0.md).
-
-If you have any feature requests, please open an issue.
-
-
-## Downloads
-
-You can download the app from the following sites:
-
-[<img height="80" alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"/>](https://f-droid.org/packages/dev.chungjungsoo.gptmobile)
-[<img height="80" alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png'/>](https://play.google.com/store/apps/details?id=dev.chungjungsoo.gptmobile&utm_source=github&utm_campaign=gh-readme)
-[<img height="80" alt='Get it on GitHub' src='https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png'/>](https://github.com/Taewan-P/gpt_mobile/releases)
-
-Cross platform updates are supported. However, GitHub Releases will be the fastest track among the platforms since there is no verification/auditing process. (Probably 1 week difference?)
-
-
-
-## Contributions
-
-Contributions are welcome! The contribution guideline is not yet available, but I will be happy to review it! 💯
-
-For translations, we are using [Hosted Weblate](https://hosted.weblate.org/engage/gptmobile/). If you want your language supported, help us translate the app!
-
-<a href="https://hosted.weblate.org/engage/gptmobile/">
-  <img src="https://hosted.weblate.org/widget/gptmobile/gptmobile/multi-auto.svg" alt="Translation status" />
-</a>
-
-
-## Star History
-
-[![Star History Chart](https://star-history.dera.page/svg?repos=Taewan-P/gpt_mobile&type=Timeline)](https://star-history.dera.page/#Taewan-P/gpt_mobile&Timeline)
-
+Issues and pull requests are welcome. Please describe how to reproduce bugs and include the Android version, app build, and provider. Remove API keys, private messages, and sensitive file contents from logs and screenshots.
 
 ## License
 
 See [LICENSE](./LICENSE) for details.
-
-[F-Droid Icon License](https://gitlab.com/fdroid/artwork/-/blob/master/fdroid-logo-2015/README.md)

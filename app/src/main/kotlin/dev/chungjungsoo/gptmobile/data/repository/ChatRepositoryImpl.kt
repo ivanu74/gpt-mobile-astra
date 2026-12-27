@@ -67,6 +67,7 @@ import dev.chungjungsoo.gptmobile.data.dto.ApiState
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
 import dev.chungjungsoo.gptmobile.data.localruntime.LocalRuntime
 import dev.chungjungsoo.gptmobile.data.model.ApiType
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.model.requestThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.thinkingEffortParameterRejected
@@ -522,6 +523,7 @@ class ChatRepositoryImpl @Inject constructor(
         messages: List<MessageV2>,
         platform: PlatformV2
     ): List<MessageV2> {
+        AstraDocuments.validateRequest(messages.flatMap { it.attachments }, platform)
         val updatedMessages = messages.map { attachmentUploadCoordinator.ensureMessageAttachmentsForPlatform(it, platform) }
         val changedMessages = updatedMessages
             .zip(messages)

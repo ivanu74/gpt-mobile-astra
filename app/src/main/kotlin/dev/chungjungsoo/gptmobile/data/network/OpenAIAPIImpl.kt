@@ -14,6 +14,7 @@ import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.accept
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.prepareGet
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
@@ -56,7 +59,7 @@ class OpenAIAPIImpl @Inject constructor(
                         append("purpose", "user_data")
                         append(
                             "file",
-                            File(filePath).readBytes(),
+                            InputProvider(File(filePath).length()) { File(filePath).inputStream().asSource().buffered() },
                             Headers.build {
                                 append(HttpHeaders.ContentType, mimeType)
                                 append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")

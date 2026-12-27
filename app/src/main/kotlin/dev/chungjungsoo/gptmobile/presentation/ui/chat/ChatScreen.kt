@@ -105,6 +105,8 @@ import dev.chungjungsoo.gptmobile.data.database.entity.effectiveContent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveThoughts
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveTimeline
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
+import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffortControlState
 import dev.chungjungsoo.gptmobile.data.model.thinkingEffortControlState
 import dev.chungjungsoo.gptmobile.util.isAssistantErrorMessage
@@ -347,6 +349,13 @@ fun ChatScreen(
                 },
                 onThinkingEffortSelected = chatViewModel::updateThinkingEffort,
                 selectedAttachments = selectedAttachments,
+                onDocumentSelected = if (effortPlatforms.size == chatViewModel.enabledPlatformsInChat.size &&
+                    effortPlatforms.isNotEmpty() && effortPlatforms.all(AstraDocuments::supports)
+                ) {
+                    chatViewModel::addSelectedDocument
+                } else {
+                    null
+                },
                 onFileSelected = { filePath -> chatViewModel.addSelectedFile(filePath) },
                 onFileRemoved = { filePath -> chatViewModel.removeSelectedFile(filePath) },
                 onCancelButtonClick = chatViewModel::cancelActiveRuns
@@ -527,10 +536,13 @@ private fun ChatMessagePair(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.End
         ) {
+            message.attachments.filter(AstraDocuments::isDocument).forEach { document ->
+                DocumentCard(document)
+            }
             UserChatBubble(
                 modifier = Modifier.widthIn(max = maximumUserChatBubbleWidth),
                 text = message.content,
-                files = message.attachments.map { it.filePathForDisplay },
+                files = message.attachments.filterNot(AstraDocuments::isDocument).map { it.filePathForDisplay },
                 contentIdentity = chatMessagePairKey(message, messageIndex),
                 canEdit = canEdit,
                 onCopyClick = { onCopyText(message.content) },
@@ -835,6 +847,7 @@ fun ChatInputBox(
     thinkingEffortState: ThinkingEffortControlState? = null,
     onThinkingEffortSelected: (String?) -> Unit = {},
     selectedAttachments: List<ChatAttachmentDraft> = emptyList(),
+    onDocumentSelected: ((ChatAttachment) -> Boolean)? = null,
     onFileSelected: (String) -> Unit = {},
     onFileRemoved: (String) -> Unit = {},
     onCancelButtonClick: () -> Unit = {},
@@ -845,6 +858,8 @@ fun ChatInputBox(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val draftFlush = remember { DraftFlushHandle() }
+    val hasReadyFile = selectedAttachments.any { it.status == ChatAttachmentDraft.Status.Ready }
+    val importing = remember { mutableStateOf(false) }
     var hasQuestionText by remember { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
@@ -887,8 +902,11 @@ fun ChatInputBox(
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                onDocumentSelected?.let { accept ->
+                    DocumentPicker(chatEnabled && !isRunning, importing, selectedAttachments, accept)
+                }
                 IconButton(
-                    enabled = chatEnabled,
+                    enabled = chatEnabled && !importing.value,
                     onClick = { filePickerLauncher.launch("image/*") }
                 ) {
                     Icon(
@@ -917,7 +935,7 @@ fun ChatInputBox(
                     }
                 )
                 IconButton(
-                    enabled = isRunning || (chatEnabled && sendButtonEnabled && hasQuestionText),
+                    enabled = isRunning || (chatEnabled && sendButtonEnabled && !importing.value && (hasQuestionText || hasReadyFile)),
                     onClick = if (isRunning) {
                         onCancelButtonClick
                     } else {
@@ -970,6 +988,11 @@ internal fun FileThumbnail(
     attachment: ChatAttachmentDraft,
     onRemove: () -> Unit
 ) {
+    val document = attachment.attachment
+    if (document != null && AstraDocuments.isDocument(document)) {
+        DocumentCard(document, onRemove)
+        return
+    }
     val file = File(attachment.preparedFilePath ?: attachment.sourceFilePath)
     val isImage = isImageFile(file.extension)
 
