@@ -9,6 +9,7 @@ enum class ThinkingEffort(val storageValue: String) {
     LOW("low"),
     MEDIUM("medium"),
     HIGH("high"),
+    XHIGH("xhigh"),
     MAX("max");
 
     companion object {

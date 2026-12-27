@@ -214,5 +214,6 @@ private fun thinkingEffortMenuDescription(effort: ThinkingEffort): String = when
     ThinkingEffort.LOW -> stringResource(R.string.thinking_effort_low_description)
     ThinkingEffort.MEDIUM -> stringResource(R.string.thinking_effort_medium_description)
     ThinkingEffort.HIGH -> stringResource(R.string.thinking_effort_high_description)
+    ThinkingEffort.XHIGH -> stringResource(R.string.thinking_effort_xhigh_description)
     ThinkingEffort.MAX -> stringResource(R.string.thinking_effort_max_description)
 }
