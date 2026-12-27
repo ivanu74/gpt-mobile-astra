@@ -1,0 +1,5 @@
+<resources>
+    <string name="astra_search_label">Веб-поиск · %1$s</string>
+    <string name="astra_search_cost">Разрешить OpenAI искать в интернете во всех чатах с этим профилем? В поисковые запросы могут попасть сведения из сообщений и вложений. За поиск может взиматься дополнительная плата.</string>
+    <string name="astra_search_failed">Не удалось сохранить настройку веб-поиска.</string>
+</resources>
