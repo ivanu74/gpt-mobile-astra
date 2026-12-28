@@ -27,8 +27,8 @@ Future PR numbers are tentative.
 
 ### Astra.4
 
-- **#9 — Native OpenAI Web Search (in progress).** Let users opt in from chat per eligible profile, explain possible costs and show search activity. Use the Responses API without a separate search key. Make citations clickable in the answer, list sources below it and retain them when reopening a chat. Test streaming, retries, documents, reasoning, Fast Mode and coexistence with external search and MCP tools.
-- **#10 — Usage statistics.** Show input and output tokens, estimated cost and generation speed. Distinguish estimates from provider-reported counts and missing data from zero. Test multi-round requests and avoid counting retried events twice.
+- **[PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9) — Native OpenAI Web Search (merged; device validation pending).** Let users opt in from chat per eligible profile, explain possible costs and show search activity. Use the Responses API without a separate search key. Make citations clickable in the answer, list sources below it and retain them when reopening a chat. Test streaming, retries, documents, reasoning, Fast Mode and coexistence with external search and MCP tools.
+- **[PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10) — Usage statistics (in progress).** Track time to first answer text, total elapsed time and reasoning tokens per reply revision. Show input and output tokens, estimated cost and generation speed. Distinguish estimates from provider-reported counts and missing data from zero. Test multi-round requests and avoid counting retried events twice.
 
 ### Astra.5
 

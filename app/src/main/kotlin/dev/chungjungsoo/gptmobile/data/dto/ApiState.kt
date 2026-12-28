@@ -8,6 +8,7 @@ sealed class ApiState {
     data class Thinking(val thinkingChunk: String) : ApiState()
     data class Success(val textChunk: String) : ApiState()
     data class ToolCall(val toolSequence: Int) : ApiState()
+    data class Metrics(val value: dev.chungjungsoo.gptmobile.data.model.ReplyMetrics) : ApiState()
     data class WebSearch(val active: Boolean, val roundLength: Int, val citations: List<WebCitation>) : ApiState()
     data class Notice(val message: String, val persistent: Boolean = false) : ApiState()
     data class Compaction(val active: Boolean) : ApiState()

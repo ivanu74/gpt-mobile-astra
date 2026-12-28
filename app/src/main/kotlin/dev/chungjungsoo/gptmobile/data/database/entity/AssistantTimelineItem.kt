@@ -18,6 +18,7 @@ data class AssistantTimelineItem(
     val content: String = "",
     val toolSequence: Int? = null,
     val citations: List<WebCitation> = emptyList(),
+    val metrics: dev.chungjungsoo.gptmobile.data.model.ReplyMetrics? = null,
     @kotlinx.serialization.Transient val searching: Boolean = false
 )
 

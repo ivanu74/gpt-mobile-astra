@@ -14,7 +14,8 @@ internal data class ReplyUsage(
     val cached: Long?,
     val output: Long?,
     val estimatedTokenCostUsd: BigDecimal?,
-    val outputTokensPerSecond: Double?
+    val outputTokensPerSecond: Double?,
+    val reasoning: Long?
 )
 
 // One ledger per assistant reply. Record terminal responses only, including tool rounds.
@@ -46,7 +47,10 @@ internal class ReplyUsageLedger {
             null
         }
         val speed = if (elapsedMillis > 0 && output != null) output * 1000.0 / elapsedMillis else null
-        return ReplyUsage(input, cached, output, cost, speed)
+        val reasoning = total { round ->
+            round.usage?.outputTokensDetails?.reasoningTokens?.takeIf { it <= (round.usage?.outputTokens ?: -1) }
+        }
+        return ReplyUsage(input, cached, output, cost, speed, reasoning)
     }
 
     private fun total(count: (ResponseObject) -> Int?): Long? {

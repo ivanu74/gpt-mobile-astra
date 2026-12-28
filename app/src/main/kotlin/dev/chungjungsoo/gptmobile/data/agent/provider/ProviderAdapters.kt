@@ -142,6 +142,9 @@ class OpenAIResponsesAdapter @Inject constructor(
                 val web = if (search) WebSearchStream() else null
                 var failed = false
                 api.streamResponses(request, platform.timeout, config).collect { event ->
+                    if (prepared != null && event is ResponseCompletedEvent) {
+                        emit(ProviderEvent.ReplyRound(event.response))
+                    }
                     if (web != null) {
                         val wasSearching = web.searching
                         web.accept(event)
@@ -548,6 +551,7 @@ private fun AgentToolExchange.toChatMessages(): List<ChatMessage> = listOf(
 private fun dev.chungjungsoo.gptmobile.data.dto.ApiState.toProviderEvent(): ProviderEvent? = when (this) {
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Success -> ProviderEvent.TextDelta(textChunk)
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Thinking -> ProviderEvent.ThinkingDelta(thinkingChunk)
+    is dev.chungjungsoo.gptmobile.data.dto.ApiState.Metrics -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.WebSearch -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Notice -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Compaction -> null

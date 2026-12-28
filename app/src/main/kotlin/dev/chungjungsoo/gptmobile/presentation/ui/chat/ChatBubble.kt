@@ -264,6 +264,7 @@ fun OpponentChatBubble(
         }
 
         WebSources(webLinks, isLoading && timeline.any { it.searching })
+        if (!isLoading) timeline.lastOrNull { it.metrics != null }?.metrics?.let { ReplyStatistics(it) }
         if (!isLoading) {
             Row(
                 modifier = Modifier.padding(start = 16.dp)

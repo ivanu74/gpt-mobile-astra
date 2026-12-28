@@ -288,7 +288,12 @@ data class ResponseObject(
     val error: ResponseError? = null,
 
     @SerialName("usage")
-    val usage: ResponseUsage? = null
+    val usage: ResponseUsage? = null,
+
+    @SerialName("service_tier")
+    val serviceTier: String? = null,
+
+    val model: String? = null
 )
 
 @Serializable
@@ -303,7 +308,16 @@ data class ResponseUsage(
     val totalTokens: Int? = null,
 
     @SerialName("input_tokens_details")
-    val inputTokensDetails: ResponseInputTokensDetails? = null
+    val inputTokensDetails: ResponseInputTokensDetails? = null,
+
+    @SerialName("output_tokens_details")
+    val outputTokensDetails: ResponseOutputTokensDetails? = null
+)
+
+@Serializable
+data class ResponseOutputTokensDetails(
+    @SerialName("reasoning_tokens")
+    val reasoningTokens: Int? = null
 )
 
 @Serializable

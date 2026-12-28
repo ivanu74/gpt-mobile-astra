@@ -206,6 +206,7 @@ class ChatRepositoryImpl @Inject constructor(
         platform: PlatformV2,
         runId: String
     ): Flow<ApiState> = flow {
+        val metrics = dev.chungjungsoo.gptmobile.data.model.ReplyMetricsTracker()
         emit(ApiState.Loading)
         try {
             val resolvedTools = agentToolResolver.resolve(platform.uid)
@@ -377,6 +378,7 @@ class ChatRepositoryImpl @Inject constructor(
 
                         is ProviderEvent.TextDelta -> {
                             producedProviderOutput = true
+                            metrics.onText(providerEvent.text)
                             assistantProgress.append(providerEvent.text)
                             emit(ApiState.Success(providerEvent.text))
                         }
@@ -399,6 +401,7 @@ class ChatRepositoryImpl @Inject constructor(
                             }
                         }
 
+                        is ProviderEvent.ReplyRound -> metrics.record(providerEvent.response)
                         is ProviderEvent.WebSearch -> emit(ApiState.WebSearch(providerEvent.active, providerEvent.roundLength, providerEvent.citations))
                         is ProviderEvent.Notice -> emit(ApiState.Notice(providerEvent.message, providerEvent.persistent))
 
@@ -445,6 +448,7 @@ class ChatRepositoryImpl @Inject constructor(
                             is ProviderEvent.ThinkingDelta -> emit(ApiState.Thinking(providerEvent.text))
 
                             is ProviderEvent.TextDelta -> {
+                                metrics.onText(providerEvent.text)
                                 assistantProgress.append(providerEvent.text)
                                 emit(ApiState.Success(providerEvent.text))
                             }
@@ -453,6 +457,7 @@ class ChatRepositoryImpl @Inject constructor(
 
                             is ProviderEvent.Failed -> emit(ApiState.Error(providerEvent.message))
 
+                            is ProviderEvent.ReplyRound -> metrics.record(providerEvent.response)
                             is ProviderEvent.WebSearch -> emit(ApiState.WebSearch(providerEvent.active, providerEvent.roundLength, providerEvent.citations))
                             is ProviderEvent.Notice -> emit(ApiState.Notice(providerEvent.message, providerEvent.persistent))
 
@@ -474,6 +479,7 @@ class ChatRepositoryImpl @Inject constructor(
                     }
                 }
             }
+            if (runCompleted) metrics.finish()?.let { emit(ApiState.Metrics(it)) }
             val usage = latestUsage
             if (runCompleted && !didCompactDuringRun && usage != null && userMessages.isNotEmpty()) {
                 val completedMessages = assistantMessages.toMutableList()
