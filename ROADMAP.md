@@ -7,7 +7,8 @@
 | Astra.1 | Standalone app, signed updates, long Markdown replies | Completed |
 | Astra.2 | GPT-6 presets, reasoning controls and Fast Mode | Merged |
 | Astra.3 | PDF, Office documents and source files | Merged; device validation pending |
-| Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | In progress |
+| Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | Merged; device validation in progress |
+| Astra.4.1 | OpenAI function call streaming and MCP reliability | In progress |
 | Astra.5 | Android sharing, voice messages and audio files | Planned |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
@@ -20,22 +21,22 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #6](https://github.com/ivanu74/gpt-mobile-astra/pull/6): Add GPT-6 presets and context and output limits.
 - [PR #7](https://github.com/ivanu74/gpt-mobile-astra/pull/7): Offer five Astra reasoning levels, per-chat overrides and opt-in priority processing.
 - [PR #8](https://github.com/ivanu74/gpt-mobile-astra/pull/8): Attach PDF, Word, Excel, PowerPoint, text and source files alongside images using the OpenAI Files and Responses APIs.
+- [PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9): Offer opt-in OpenAI Web Search with progress, clickable citations and saved sources alongside external search and MCP tools.
+- [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned service tier and context size, deduplicate hosted searches and distinguish unknown costs from zero.
+- [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
 
 ## Upcoming features and acceptance criteria
 
 Future PR numbers are tentative.
 
-### Astra.4
+### Astra.4.1
 
-- **[PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9) — Native OpenAI Web Search (merged; device validation pending).** Let users opt in from chat per eligible profile, explain possible costs and show search activity. Use the Responses API without a separate search key. Make citations clickable in the answer, list sources below it and retain them when reopening a chat. Test streaming, retries, documents, reasoning, Fast Mode and coexistence with external search and MCP tools.
-- **[PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10) — Usage statistics (merged).** Track time to first answer text, total elapsed time and reasoning tokens per reply revision. Show input and output tokens, estimated cost and generation speed. Distinguish estimates from provider-reported counts and missing data from zero. Price each completed round by returned service tier and context size, deduplicate hosted searches and avoid counting retried events twice. Device validation pending.
-
-- **[PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11) — Agent limits (in progress).** Persist six bounded settings, warn about costs, support reset and test runs beyond eight rounds.
+- **OpenAI function calls.** Reconcile repeated and interleaved events, recover missing metadata from complete output items, and reject incomplete or conflicting batches before tool execution. Verify read-only GitHub MCP requests on device with resumable replies off and on. A manual retry is a new run and may repeat actions.
 
 ### Astra.5
 
-- **#12 — Android Share.** Accept shared text and files in an editable draft. Validate access, format and size before sending. Never send automatically.
-- **#13 — Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
+- **Android Share.** Accept shared text and files in an editable draft. Validate access, format and size before sending. Never send automatically.
+- **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
 
 ## Quality of life improvements
 
