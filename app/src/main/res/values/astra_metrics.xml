@@ -1,0 +1,11 @@
+<resources>
+    <string name="astra_metrics">Reply statistics</string>
+    <string name="astra_input">Input tokens: %1$s</string>
+    <string name="astra_cached">Included cached tokens: %1$d</string>
+    <string name="astra_output">Output tokens: %1$s</string>
+    <string name="astra_reasoning_count">Included reasoning tokens: %1$d</string>
+    <string name="astra_first_text">First answer text: %1$.2f s</string>
+    <string name="astra_elapsed">Total time: %1$.2f s</string>
+    <string name="astra_rate">%1$.1f tokens/s</string>
+    <string name="astra_average">Average over total time: %1$s</string>
+</resources>
