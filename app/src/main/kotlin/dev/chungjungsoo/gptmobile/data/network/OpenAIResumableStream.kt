@@ -1,6 +1,5 @@
 package dev.chungjungsoo.gptmobile.data.network
 
-import dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseErrorEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponsesStreamEvent
@@ -21,7 +20,9 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readLine
+import java.io.IOException
 import java.net.ConnectException
+import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.channels.UnresolvedAddressException
@@ -33,6 +34,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
@@ -79,6 +82,7 @@ internal fun NetworkClient.streamResumableResponses(
     var outputWithoutCursor = false
     var remoteFinished = false
     var resumeAttempts = 0
+    var failure: Throwable? = null
 
     try {
         while (currentCoroutineContext().isActive) {
@@ -94,7 +98,10 @@ internal fun NetworkClient.streamResumableResponses(
                 resumeAttempts++
             }
 
-            try {
+            // Flow.catch belongs to one HTTP attempt. A collector failure (even an
+            // IOException) must escape emitAll without reconnecting or emitting again.
+            var halt = false
+            val attempt = flow<ResponsesStreamEvent> {
                 val call = if (id == null) {
                     client.preparePost(responsesUrl) {
                         // A failed background POST may still have created remote work. Without a
@@ -116,14 +123,13 @@ internal fun NetworkClient.streamResumableResponses(
                     }
                 }
 
-                var halt = false
                 call.execute { response ->
                     if (!response.status.isSuccess()) {
                         val errorBody = response.body<String>()
                         throwIfToolDefinitionsRejected(response.status.value, !request.tools.isNullOrEmpty(), errorBody)
-                        emit(httpErrorEvent(response.status.value, errorBody))
                         if (id == null) remoteFinished = true
                         halt = true
+                        emit(httpErrorEvent(response.status.value, errorBody))
                         return@execute
                     }
                     consumeSse(response.bodyAsChannel()) { data ->
@@ -134,13 +140,13 @@ internal fun NetworkClient.streamResumableResponses(
                                 current == null -> responseId = createdId
 
                                 createdId != current -> {
+                                    halt = true
                                     emit(
                                         ResponseErrorEvent(
                                             code = "response_identity",
                                             message = "Unexpected response id change."
                                         )
                                     )
-                                    halt = true
                                     return@consumeSse true
                                 }
                             }
@@ -155,46 +161,50 @@ internal fun NetworkClient.streamResumableResponses(
                             if (previous != null && sequence <= previous) return@consumeSse false
                             lastSequence = sequence
                         }
+                        remoteFinished = parsed.type in TERMINAL_TYPES
+                        halt = remoteFinished || parsed.event is ResponseErrorEvent
+                        if (parsed.event !== UnknownEvent) parsed.event.resumeAttempt = resumeAttempts
                         emit(parsed.event)
-                        if (parsed.type in TERMINAL_TYPES) {
-                            remoteFinished = true
-                            halt = true
-                            return@consumeSse true
-                        }
-                        false
+                        halt
                     }
                 }
+            }.catch { error ->
                 currentCoroutineContext().ensureActive()
-                if (halt || remoteFinished) break
-                if (responseId == null) {
-                    emit(ResponseErrorEvent(code = "network_error", message = "Stream ended before a response id was established."))
-                    remoteFinished = true
-                    break
+                if (error !is IOException && error !is UnresolvedAddressException && error !is HttpRequestTimeoutException) throw error
+                if (halt) return@catch
+                val current = responseId
+                if (error !is SSLException && error !is ProtocolException && current != null &&
+                    canResume(current, sawOutput, outputWithoutCursor, lastSequence)
+                ) {
+                    return@catch
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ToolDefinitionsRejectedException) {
-                throw e
-            } catch (e: Exception) {
-                if (responseId != null && canResume(responseId, sawOutput, outputWithoutCursor, lastSequence)) {
-                    continue
-                }
-                if (responseId != null && sawOutput) {
-                    emit(pauseEvent())
-                    break
-                }
-                emit(networkErrorEvent(e))
+                halt = true
+                emit(if (current != null && sawOutput) pauseEvent() else networkErrorEvent(error))
+            }
+            emitAll(attempt)
+            currentCoroutineContext().ensureActive()
+            if (halt) break
+            if (responseId == null) {
+                emit(ResponseErrorEvent(code = "network_error", message = "Stream ended before a response id was established."))
                 break
             }
         }
+    } catch (error: Throwable) {
+        failure = error
+        throw error
     } finally {
         val id = responseId
         if (!remoteFinished && id != null && pathSegment(id) != null) {
-            withContext(NonCancellable) {
-                val confirmed = withTimeoutOrNull(REMOTE_CANCEL_TIMEOUT_MS) {
-                    cancelRemoteResponse(client, config, responsesUrl, id)
-                } ?: false
-                if (!confirmed) onUnconfirmedRemoteCancellation?.invoke(id)
+            try {
+                withContext(NonCancellable) {
+                    val confirmed = withTimeoutOrNull(REMOTE_CANCEL_TIMEOUT_MS) {
+                        cancelRemoteResponse(client, config, responsesUrl, id)
+                    } ?: false
+                    if (!confirmed) onUnconfirmedRemoteCancellation?.invoke(id)
+                }
+            } catch (cleanup: Exception) {
+                val original = failure ?: throw cleanup
+                original.addSuppressed(cleanup)
             }
         }
     }
@@ -295,7 +305,7 @@ private fun httpErrorEvent(status: Int, errorBody: String): ResponseErrorEvent {
     return ResponseErrorEvent(code = status.toString(), message = message)
 }
 
-private fun networkErrorEvent(error: Exception): ResponseErrorEvent {
+private fun networkErrorEvent(error: Throwable): ResponseErrorEvent {
     val message = when (error) {
         is UnknownHostException -> "Network error: Unable to resolve host."
         is UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."
