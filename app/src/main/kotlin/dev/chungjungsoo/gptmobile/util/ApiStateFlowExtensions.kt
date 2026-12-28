@@ -77,6 +77,11 @@ internal suspend fun Flow<ApiState>.collectApiStateUpdates(
             when (chunk) {
                 is ApiState.Compaction -> onCompactionState(chunk.active)
 
+                is ApiState.WebSearch -> {
+                    buffer.updateSearch(chunk)
+                    buffer.publishNow(onUpdate)
+                }
+
                 is ApiState.Thinking -> {
                     buffer.appendThought(chunk.thinkingChunk)
                     buffer.publishIfDue(onUpdate)
@@ -114,6 +119,7 @@ internal suspend fun Flow<ApiState>.collectApiStateUpdates(
             }
         }
     } finally {
+        buffer.stopSearch()
         buffer.flush(onUpdate)
     }
 
@@ -136,6 +142,29 @@ private class StreamingMessageBuffer(
     private var publishedContentLength = 0
     private var timelineVersion = 0
     private var publishedTimelineVersion = 0
+
+    private var searching = false
+
+    fun stopSearch() {
+        if (searching) {
+            searching = false
+            timelineVersion += 1
+        }
+    }
+
+    fun updateSearch(event: ApiState.WebSearch) {
+        searching = event.active
+        timelineVersion += 1
+        if (event.citations.isEmpty() || event.roundLength !in 1..content.length) return
+        val index = timeline.indexOfLast { it.type == AssistantTimelineItemType.TEXT }
+        if (index < 0) return
+        // Citation offsets are absolute in the answer, not in this timeline segment.
+        val offset = content.length - event.roundLength
+        val links = event.citations.filter { it.start >= 0 && it.end > it.start && it.end <= event.roundLength }
+            .map { it.copy(start = offset + it.start, end = offset + it.end) }
+        val item = timeline[index]
+        timeline[index] = item.copy(citations = (item.citations + links).distinct())
+    }
 
     fun appendThought(chunk: String) {
         if (chunk.isNotEmpty()) {
@@ -196,7 +225,12 @@ private class StreamingMessageBuffer(
         onUpdate: suspend (content: String, thoughts: String, timeline: List<AssistantTimelineItem>) -> Unit,
         publishedAtNanos: Long
     ) {
-        onUpdate(content.toString(), thoughts.toString(), timeline.toList())
+        val snapshot = if (searching) {
+            timeline + AssistantTimelineItem(AssistantTimelineItemType.TEXT, searching = true)
+        } else {
+            timeline.toList()
+        }
+        onUpdate(content.toString(), thoughts.toString(), snapshot)
         publishedContentLength = content.length
         publishedThoughtLength = thoughts.length
         publishedTimelineVersion = timelineVersion

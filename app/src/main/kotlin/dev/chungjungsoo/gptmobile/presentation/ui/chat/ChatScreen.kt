@@ -347,6 +347,7 @@ fun ChatScreen(
                 } else {
                     thinkingEffortControlState(effortPlatforms, chatRoom.thinkingEffort)
                 },
+                searchControls = { WebSearchControls(effortPlatforms, canUseChat && isIdle) },
                 onThinkingEffortSelected = chatViewModel::updateThinkingEffort,
                 selectedAttachments = selectedAttachments,
                 onDocumentSelected = if (effortPlatforms.size == chatViewModel.enabledPlatformsInChat.size &&
@@ -847,6 +848,7 @@ fun ChatInputBox(
     thinkingEffortState: ThinkingEffortControlState? = null,
     onThinkingEffortSelected: (String?) -> Unit = {},
     selectedAttachments: List<ChatAttachmentDraft> = emptyList(),
+    searchControls: @Composable () -> Unit = {},
     onDocumentSelected: ((ChatAttachment) -> Boolean)? = null,
     onFileSelected: (String) -> Unit = {},
     onFileRemoved: (String) -> Unit = {},
@@ -884,6 +886,7 @@ fun ChatInputBox(
         shadowElevation = 2.dp
     ) {
         Column {
+            searchControls()
             thinkingEffortState?.let { state ->
                 ThinkingEffortControl(
                     state = state,

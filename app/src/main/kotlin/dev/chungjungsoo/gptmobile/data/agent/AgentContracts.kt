@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.agent
 
+import dev.chungjungsoo.gptmobile.data.dto.openai.response.WebCitation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -10,6 +11,7 @@ sealed interface ProviderEvent {
     data class ToolCall(val callId: String, val name: String, val arguments: JsonObject) : ProviderEvent
     data class ToolResult(val call: ToolCall, val result: AgentToolResult) : ProviderEvent
     data class Failed(val message: String) : ProviderEvent
+    data class WebSearch(val active: Boolean, val roundLength: Int, val citations: List<WebCitation>) : ProviderEvent
     data class Notice(val message: String, val persistent: Boolean = false) : ProviderEvent
     data class Usage(val inputTokens: Int, val outputTokens: Int) : ProviderEvent
     data object Completed : ProviderEvent

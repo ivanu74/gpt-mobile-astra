@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.database.entity
 
+import dev.chungjungsoo.gptmobile.data.dto.openai.response.WebCitation
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -15,7 +16,9 @@ enum class AssistantTimelineItemType {
 data class AssistantTimelineItem(
     val type: AssistantTimelineItemType,
     val content: String = "",
-    val toolSequence: Int? = null
+    val toolSequence: Int? = null,
+    val citations: List<WebCitation> = emptyList(),
+    @kotlinx.serialization.Transient val searching: Boolean = false
 )
 
 // Fallback for callers without a resource context; keep in sync with R.string.legacy_assistant_order_unavailable.
