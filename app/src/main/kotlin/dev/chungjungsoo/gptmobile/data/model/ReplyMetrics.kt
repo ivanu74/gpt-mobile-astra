@@ -11,10 +11,11 @@ data class ReplyMetrics(
     val reasoning: Long?,
     val firstTextMillis: Long?,
     val elapsedMillis: Long,
-    val tokensPerSecond: Double?
+    val tokensPerSecond: Double?,
+    val estimate: ReplyEstimate? = null
 )
 
-internal class ReplyMetricsTracker(private val clock: () -> Long = System::nanoTime) {
+internal class ReplyMetricsTracker(private val official: Boolean = false, private val clock: () -> Long = System::nanoTime) {
     private val start = clock()
     private val ledger = ReplyUsageLedger()
     private var firstText: Long? = null
@@ -31,6 +32,9 @@ internal class ReplyMetricsTracker(private val clock: () -> Long = System::nanoT
         val duration = elapsed()
         val usage = ledger.summary(duration)
         if (usage.input == null && usage.output == null) return null
-        return ReplyMetrics(usage.input, usage.cached, usage.output, usage.reasoning, firstText, duration, usage.outputTokensPerSecond)
+        return ReplyMetrics(
+            usage.input, usage.cached, usage.output, usage.reasoning, firstText, duration, usage.outputTokensPerSecond,
+            estimate = if (official) ledger.estimate() else null
+        )
     }
 }
