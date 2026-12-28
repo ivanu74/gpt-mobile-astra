@@ -1,6 +1,6 @@
 # Agent tools
 
-GPT Mobile 0.8.0 upgrades each existing provider profile into an optional on-device agent profile. Existing profiles, models, system prompts, chats, attachments, revisions, and multi-provider selection continue to work. A migrated profile has no assigned tools, so it remains chat-only until you opt in.
+GPT Mobile Astra supports optional tools per provider profile. Existing profiles, models, system prompts, chats, attachments, revisions, and multi-provider selection continue to work. A migrated profile has no assigned tools, so it remains chat-only until you opt in.
 
 ## Set up a profile
 
@@ -22,7 +22,20 @@ Retrying creates a new run and may invoke tools again. Prior tool results are sh
 - `read_url`: HTTP(S) pages only, with private/loopback/metadata destinations blocked, up to five redirects, a 1 MiB download limit, and at most 64 KiB returned to the model.
 - MCP: current Streamable HTTP servers, including JSON and SSE responses, bearer auth, and OAuth 2.1/PKCE.
 
-Each profile run is limited to 15 minutes, eight model/tool rounds, 24 tool calls, and four concurrent tool calls. Individual calls time out after 60 seconds. Model-visible and persisted output is bounded to 64 KiB per tool call.
+Open **Settings → Tools → Agent limits**. Save changes to apply them to new app-managed runs across profiles. Reset restores the defaults when saved. Higher limits can increase memory use and API costs.
+
+| Limit | Default | Range |
+| --- | ---: | ---: |
+| Model rounds, including the final answer | 32 | 1–128 |
+| Total calls | 128 | 1–512 |
+| Concurrent calls | 4 | 1–16 |
+| Run timeout (minutes) | 30 | 1–120 |
+| Tool timeout (seconds) | 120 | 10–600 |
+| Result per tool (KiB) | 256 | 16–2048 |
+
+The runner rejects a batch that would exceed the remaining call budget. It does not start tools on the last round. Network, tool and trace limits may be lower. These controls do not govern tools executed internally by a provider.
+
+OpenAI hosted Web Search is a separate opt-in control in chat. When using functions with the official Responses API, Astra checks streamed calls as a batch before dispatch. Replayed events within a round do not authorize another execution. Before retrying a write, check the remote service for changes.
 
 Models or endpoints that reject native tool definitions fall back once to chat-only before any tool runs. GPT Mobile does not parse tool calls from prompt-generated JSON.
 
@@ -37,4 +50,4 @@ Models or endpoints that reject native tool definitions fall back once to chat-o
 - Deleting a chat removes its runs and traces. Duplicating a chat copies completed history with regenerated IDs. Markdown export includes bounded traces and excludes credentials.
 - Credentials are not logged. Unsupported MCP binary/image blocks may be identified in the local trace but are not forwarded to the model.
 
-Google search, legacy MCP HTTP+SSE, stdio MCP, multimodal MCP output forwarding, code execution, browser automation, scheduled jobs, image generation, device control, cross-device sync, and a cloud agent backend are outside 0.8.0.
+Google search, legacy MCP HTTP+SSE, stdio MCP, multimodal MCP output forwarding, code execution, browser automation, scheduled jobs, image generation, device control, cross-device sync, and a cloud agent backend are outside the scope of this guide.

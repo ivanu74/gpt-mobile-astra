@@ -8,7 +8,7 @@
 | Astra.2 | GPT-6 presets, reasoning controls and Fast Mode | Merged |
 | Astra.3 | PDF, Office documents and source files | Merged; device validation pending |
 | Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | Merged; device validation in progress |
-| Astra.4.1 | OpenAI function call streaming and MCP reliability | In progress |
+| Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; device validation pending |
 | Astra.5 | Android sharing, voice messages and audio files | Planned |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
@@ -25,13 +25,11 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned service tier and context size, deduplicate hosted searches and distinguish unknown costs from zero.
 - [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
 
+- [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
+
+**Astra.4.1 device checks pending:** Test read-only GitHub MCP requests with resumable replies off and on. Manual retries may repeat actions.
+
 ## Upcoming features and acceptance criteria
-
-Future PR numbers are tentative.
-
-### Astra.4.1
-
-- **OpenAI function calls.** Reconcile repeated and interleaved events, recover missing metadata from complete output items, and reject incomplete or conflicting batches before tool execution. Verify read-only GitHub MCP requests on device with resumable replies off and on. A manual retry is a new run and may repeat actions.
 
 ### Astra.5
 
