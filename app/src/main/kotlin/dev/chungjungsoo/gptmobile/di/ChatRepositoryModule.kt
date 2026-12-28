@@ -1,11 +1,13 @@
 package dev.chungjungsoo.gptmobile.di
 
 import android.content.Context
+import android.util.Log
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.agent.tool.AgentToolResolver
 import dev.chungjungsoo.gptmobile.data.context.ContextBuilder
 import dev.chungjungsoo.gptmobile.data.context.HttpRemoteContextWindowLookup
@@ -86,7 +88,10 @@ object ChatRepositoryModule {
             agentPersistenceDao,
             agentRunDao,
             settingRepository,
-            AstraChatApi(openAIAPI, fastModeStore),
+            AstraChatApi(openAIAPI, fastModeStore) { failure ->
+                Log.w("AstraFunctionCalls", failure.diagnostic)
+                context.getString(if (failure.conflict) R.string.astra_arguments_conflict else R.string.astra_call_validation_error)
+            },
             groqAPI,
             anthropicAPI,
             googleAPI,

@@ -13,6 +13,7 @@ import dev.chungjungsoo.gptmobile.data.network.OpenAIAPI
 import dev.chungjungsoo.gptmobile.data.network.ProviderRequestConfig
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -38,7 +39,8 @@ internal class AstraChatRepository(private val delegate: ChatRepository) : ChatR
 
 internal class AstraChatApi(
     private val delegate: OpenAIAPI,
-    private val store: AstraFastModeStore
+    private val store: AstraFastModeStore,
+    private val validationMessage: (FunctionCallFailure) -> String = { it.message.orEmpty() }
 ) : OpenAIAPI by delegate {
     override fun streamResponses(
         request: ResponsesRequest,
@@ -60,7 +62,8 @@ internal class AstraChatApi(
         val events = delegate.streamResponses(outgoing, timeoutSeconds, config)
         val functions = outgoing.tools.orEmpty().filterIsInstance<ResponseFunctionTool>()
         if (functions.isNotEmpty() && dev.chungjungsoo.gptmobile.data.ModelConstants.isOfficialOpenAiApiUrl(config.apiUrl)) {
-            emitAll(events.validatedFunctionCalls(functions.map { it.name }.toSet()))
+            // Validate on the transport dispatcher before buffering events for a UI collector.
+            emitAll(events.validatedFunctionCalls(functions.map { it.name }.toSet(), validationMessage).flowOn(Dispatchers.IO))
         } else {
             emitAll(events)
         }
