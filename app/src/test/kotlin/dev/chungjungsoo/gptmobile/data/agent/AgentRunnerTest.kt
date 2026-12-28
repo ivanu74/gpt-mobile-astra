@@ -140,7 +140,7 @@ class AgentRunnerTest {
             AgentToolResult(callId, ToolResultContent.Text("unexpected"), isError = false)
         }
 
-        val events = AgentRunner().run(session, listOf(tool)).toList()
+        val events = AgentRunner(AgentRunLimits(maxToolCalls = 24)).run(session, listOf(tool)).toList()
 
         assertEquals(0, executions.get())
         assertTrue(events.last() is AgentRunEvent.Provider)
