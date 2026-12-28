@@ -4,6 +4,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
 import dev.chungjungsoo.gptmobile.data.dto.ApiState
+import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseFunctionTool
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponsesStreamEvent
 import dev.chungjungsoo.gptmobile.data.model.supportsAstraFastMode
@@ -45,13 +46,23 @@ internal class AstraChatApi(
         config: ProviderRequestConfig
     ): Flow<ResponsesStreamEvent> = flow {
         val profile = currentCoroutineContext()[AstraChatProfile]?.platform
-        val outgoing = if (profile != null && supportsAstraFastMode(profile) &&
-            profile.apiUrl == config.apiUrl && profile.token == config.token && profile.model == request.model
+        val outgoing = if (
+            profile != null &&
+            supportsAstraFastMode(profile) &&
+            profile.apiUrl == config.apiUrl &&
+            profile.token == config.token &&
+            profile.model == request.model
         ) {
             request.withAstraFastMode(profile, store.enabled(profile).first())
         } else {
             request.copy(serviceTier = null)
         }
-        emitAll(delegate.streamResponses(outgoing, timeoutSeconds, config))
+        val events = delegate.streamResponses(outgoing, timeoutSeconds, config)
+        val functions = outgoing.tools.orEmpty().filterIsInstance<ResponseFunctionTool>()
+        if (functions.isNotEmpty() && dev.chungjungsoo.gptmobile.data.ModelConstants.isOfficialOpenAiApiUrl(config.apiUrl)) {
+            emitAll(events.validatedFunctionCalls(functions.map { it.name }.toSet()))
+        } else {
+            emitAll(events)
+        }
     }
 }
