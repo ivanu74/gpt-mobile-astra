@@ -1,0 +1,11 @@
+<resources>
+    <string name="astra_metrics">Статистика ответа</string>
+    <string name="astra_input">Входные токены: %1$s</string>
+    <string name="astra_cached">Из них из кеша: %1$d</string>
+    <string name="astra_output">Выходные токены: %1$s</string>
+    <string name="astra_reasoning_count">Из них на рассуждение: %1$d</string>
+    <string name="astra_first_text">До первого текста ответа: %1$.2f с</string>
+    <string name="astra_elapsed">Общее время: %1$.2f с</string>
+    <string name="astra_rate">%1$.1f ток/с</string>
+    <string name="astra_average">Средняя скорость за всё время: %1$s</string>
+</resources>

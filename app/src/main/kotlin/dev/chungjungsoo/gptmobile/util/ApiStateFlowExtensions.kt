@@ -77,6 +77,8 @@ internal suspend fun Flow<ApiState>.collectApiStateUpdates(
             when (chunk) {
                 is ApiState.Compaction -> onCompactionState(chunk.active)
 
+                is ApiState.Metrics -> buffer.setMetrics(chunk)
+
                 is ApiState.WebSearch -> {
                     buffer.updateSearch(chunk)
                     buffer.publishNow(onUpdate)
@@ -144,6 +146,13 @@ private class StreamingMessageBuffer(
     private var publishedTimelineVersion = 0
 
     private var searching = false
+
+    fun setMetrics(event: ApiState.Metrics) {
+        val index = timeline.indexOfLast { it.type == AssistantTimelineItemType.TEXT }
+        if (index < 0) return
+        timeline[index] = timeline[index].copy(metrics = event.value)
+        timelineVersion += 1
+    }
 
     fun stopSearch() {
         if (searching) {

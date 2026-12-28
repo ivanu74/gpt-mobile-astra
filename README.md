@@ -38,6 +38,12 @@ Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Oll
 
 In chat, select **Web search** for an eligible OpenAI profile and confirm the cost notice. This setting is off by default and applies across chats using that profile. Tap again to disable it. OpenAI decides when to search and may bill separately. Search queries can reflect your messages and attachments. No separate search API key is required. External search tools and MCP assignments are independent.
 
+## Reply statistics
+
+Tap the token counts under a completed Responses reply to see cached input, reasoning output, time to first text and average output tokens per second over the entire run, including tool waits. Cached and reasoning tokens are subsets, not extra tokens.
+
+For the official OpenAI API, Astra estimates USD charges per completed round using the returned model and service tier, reported usage and unique completed web search calls. The [public rates](https://developers.openai.com/api/docs/pricing/) are bundled, not live. Estimates exclude auxiliary requests, external tools and account-specific adjustments. Missing billing details or unsupported rates mean unknown, not free. Use your provider invoice for actual charges.
+
 ## Attach documents
 
 In a chat where every selected profile uses the official OpenAI API, tap the document icon next to the image attachment button. Choose a file, check its name and size, then send it with or without a question. You can include images in the same message.

@@ -1,0 +1,6 @@
+<resources>
+    <string name="astra_cost_unavailable">Cost estimate unavailable</string>
+    <string name="astra_service_tier">Service tier: %1$s</string>
+    <string name="astra_estimated_cost">Estimated tokens and web search: %1$s USD</string>
+    <string name="astra_search_fees">Includes %1$d web search calls: %2$s USD</string>
+</resources>
