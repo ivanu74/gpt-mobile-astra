@@ -1,0 +1,12 @@
+<resources>
+    <string name="astra_agent_limits">Agent limits</string>
+    <string name="astra_limits_error">Could not access agent settings.</string>
+    <string name="astra_limits_summary">Rounds: %1$d · Tool calls: %2$d</string>
+    <string name="astra_limits_warning">Applies to new runs across profiles. Higher limits may increase API charges and memory use. The final answer needs a round.</string>
+    <string name="astra_limit_rounds">Model rounds</string>
+    <string name="astra_limit_calls">Total tool calls</string>
+    <string name="astra_limit_parallel">Concurrent tool calls</string>
+    <string name="astra_limit_minutes">Run timeout (min)</string>
+    <string name="astra_limit_seconds">Tool timeout (s)</string>
+    <string name="astra_limit_kib">Result per tool (KiB)</string>
+</resources>

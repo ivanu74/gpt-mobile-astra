@@ -1,0 +1,12 @@
+<resources>
+    <string name="astra_agent_limits">Лимиты агента</string>
+    <string name="astra_limits_error">Не удалось получить доступ к настройкам агента.</string>
+    <string name="astra_limits_summary">Раунды: %1$d · Вызовы инструментов: %2$d</string>
+    <string name="astra_limits_warning">Для новых запусков во всех профилях. Повышение лимитов может увеличить расходы на API и потребление памяти. Для итогового ответа нужен отдельный раунд.</string>
+    <string name="astra_limit_rounds">Раунды модели</string>
+    <string name="astra_limit_calls">Всего вызовов инструментов</string>
+    <string name="astra_limit_parallel">Одновременные вызовы</string>
+    <string name="astra_limit_minutes">Время работы агента (мин)</string>
+    <string name="astra_limit_seconds">Тайм-аут инструмента (с)</string>
+    <string name="astra_limit_kib">Результат инструмента (КиБ)</string>
+</resources>

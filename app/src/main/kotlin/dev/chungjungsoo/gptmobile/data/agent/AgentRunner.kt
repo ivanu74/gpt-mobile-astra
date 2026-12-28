@@ -14,12 +14,12 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
 data class AgentRunLimits(
-    val runTimeoutMillis: Long = 15 * 60 * 1000L,
-    val maxRounds: Int = 8,
-    val maxToolCalls: Int = 24,
+    val runTimeoutMillis: Long = 30 * 60 * 1000L,
+    val maxRounds: Int = 32,
+    val maxToolCalls: Int = 128,
     val maxConcurrentTools: Int = 4,
-    val toolTimeoutMillis: Long = 60 * 1000L,
-    val maxToolOutputBytes: Int = 64 * 1024
+    val toolTimeoutMillis: Long = 120 * 1000L,
+    val maxToolOutputBytes: Int = 256 * 1024
 )
 
 class AgentRunner(

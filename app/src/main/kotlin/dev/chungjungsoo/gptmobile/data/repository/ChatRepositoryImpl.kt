@@ -63,6 +63,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.ToolEvent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveContent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
+import dev.chungjungsoo.gptmobile.data.datastore.AgentLimitStore
 import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.dto.ApiState
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
@@ -118,7 +119,8 @@ class ChatRepositoryImpl @Inject constructor(
     private val remoteContextWindowLookup: RemoteContextWindowLookup,
     private val localModelReplacementCoordinator: LocalModelReplacementCoordinator = LocalModelReplacementCoordinator(),
     modelCapacityCache: ModelCapacityCache = ModelCapacityCache(),
-    webSearchStore: WebSearchStore? = null
+    webSearchStore: WebSearchStore? = null,
+    private val agentLimitStore: AgentLimitStore? = null
 ) : ChatRepository {
     private val providerAttachmentEncoder = ProviderAttachmentEncoder(context)
     private val openAIResponsesAdapter = OpenAIResponsesAdapter(openAIAPI, providerAttachmentEncoder, webSearchStore)
@@ -297,6 +299,7 @@ class ChatRepositoryImpl @Inject constructor(
             var retryWithoutEffort = false
             var requestPlatform = platform
             val runner = AgentRunner(
+                limits = agentLimitStore?.snapshot() ?: dev.chungjungsoo.gptmobile.data.agent.AgentRunLimits(),
                 afterCompleteExchange = { exchanges ->
                     // The callback follows exactly one completed exchange. Keep the durable source
                     // separately when the provider's working exchange list is replaced.

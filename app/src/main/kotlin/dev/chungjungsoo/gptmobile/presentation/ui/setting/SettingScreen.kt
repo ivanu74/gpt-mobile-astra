@@ -145,6 +145,7 @@ fun SettingScreen(
                 }
             }
             SettingsSection(title = stringResource(R.string.tools)) {
+                AgentLimitSetting()
                 SettingItem(
                     title = stringResource(R.string.web_tools),
                     description = stringResource(R.string.web_tools_description),
