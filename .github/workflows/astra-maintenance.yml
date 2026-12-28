@@ -5,52 +5,57 @@ on:
     paths: [.github/workflows/astra-maintenance.yml]
 permissions:
   contents: write
+  actions: write
+  pull-requests: write
 jobs:
-  docs:
-    if: github.repository == 'ivanu74/gpt-mobile-astra' && github.actor == 'ivanu74' && github.event.before == '7d9396b866f2cd5cd1d03002e52cbdc265a91348' && github.run_attempt == 1
+  cleanup:
+    if: github.repository == 'ivanu74/gpt-mobile-astra' && github.actor == 'ivanu74' && github.event.before == '5c74c1f89fbf0334da906f385054dbc3804dc476' && github.run_attempt == 1
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 042fa2bce3dff2cb009c9ff4383a3956efd67c30
-      - shell: bash
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
           python3 -I - <<'PY'
-          from pathlib import Path
-          p=Path('docs/agent-tools.md')
-          s=p.read_text()
-          a=s.index('Each profile run is limited')
-          b=s.index('\n\n',a)
-          s=s[:a]+'''Open **Settings → Tools → Agent limits**. Save changes to apply them to new app-managed runs across profiles. Reset restores the defaults when saved. Higher limits can increase memory use and API costs.
-
-          | Limit | Default | Range |
-          | --- | ---: | ---: |
-          | Model rounds, including the final answer | 32 | 1–128 |
-          | Total calls | 128 | 1–512 |
-          | Concurrent calls | 4 | 1–16 |
-          | Run timeout (minutes) | 30 | 1–120 |
-          | Tool timeout (seconds) | 120 | 10–600 |
-          | Result per tool (KiB) | 256 | 16–2048 |
-
-          The runner rejects a batch that would exceed the remaining call budget. It does not start tools on the last round. Network, tool and trace limits may be lower. These controls do not govern tools executed internally by a provider.
-
-          OpenAI hosted Web Search is a separate opt-in control in chat. When using functions with the official Responses API, Astra checks streamed calls as a batch before dispatch. Replayed events within a round do not authorize another execution. Before retrying a write, check the remote service for changes.''' + s[b:]
-          p.write_text(s.replace('GPT Mobile 0.8.0 upgrades each existing provider profile into an optional on-device agent profile.', 'GPT Mobile Astra supports optional tools per provider profile.').replace('are outside 0.8.0.', 'are outside the scope of this guide.'))
-          p=Path('ROADMAP.md')
-          s=p.read_text().replace('MCP reliability | In progress |','MCP reliability | Merged; device validation pending |')
-          a=s.index('## Upcoming features')
-          b=s.index('### Astra.5',a)
-          p.write_text(s[:a]+'''- [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
-
-          **Astra.4.1 device checks pending:** Test read-only GitHub MCP requests with resumable replies off and on. Manual retries may repeat actions.
-
-          ## Upcoming features and acceptance criteria
-
-          '''+s[b:])
+          import subprocess as sp,json,re
+          def cmd(*args): return sp.check_output(args,text=True).strip()
+          def api(path='',*args):
+              url='repos/ivanu74/gpt-mobile-astra'+('/'+path if path else '')
+              return json.loads(cmd('gh','api',url,*args) or 'null')
+          def require(value,label):
+              if not value: raise SystemExit('::error::Check failed: '+label)
+          require(api()['default_branch']=='main','default branch')
+          manifest=cmd('git','show','7d9396b866f2cd5cd1d03002e52cbdc265a91348:.github/workflows/astra-maintenance.yml').split("for line in '''")[1].split("'''")[0]
+          targets={}; runs=[]
+          for row in manifest.splitlines():
+              suffix,sha,*ids=row.split()
+              branch='chore/astra-'+suffix
+              base='252b22f' if suffix.startswith('usage-sync') else suffix[-7:]
+              paths=cmd('git','diff','--name-only',base,sha).splitlines()
+              require(paths and all(re.fullmatch(r'\.github/workflows/[a-z-]+\.yml',p) and not cmd('git','ls-tree','origin/main','--',p) for p in paths),branch)
+              targets[branch]=sha
+              for rid in ids:
+                  url='actions/runs/'+rid
+                  r=api(url)
+                  require(r['head_branch']==branch and r['path'] in paths and r['event']=='push' and r['status']=='completed' and api(url+'/artifacts')['total_count']==0,rid)
+                  runs.append(url)
+          require(len(targets)==11 and len(set(runs))==17,'inventory')
+          for n,name,sha in [(2,'chore/astra-bootstrap','0604d028cf84b23d7a086ef3ec378719e5c309aa'),(8,'feat/astra-documents','c2a2bb115f07ee65fdcbfd767286d25a74aa6a8a'),(1,'test/mcp-write','f6495ba2457c8beb4540d04b6a98d67b23301348')]:
+              p=api('pulls/'+str(n))
+              require(p['head']['ref']==name and p['head']['sha']==sha and p['merged']==(n!=1) and p['base']['ref']=='main',name)
+              targets[name]=sha
+          opened=api('pulls?state=open&per_page=100')
+          require(len(opened)<100 and not any(p['number']!=1 and (p['head']['ref'] in targets or p['base']['ref'] in targets) for p in opened),'active PR')
+          for name,sha in targets.items(): require(cmd('git','rev-parse','origin/'+name)==sha,name)
+          print('::notice::Verified 17 artifact-free runs and 14 heads')
+          if p['state']=='open': require(api('pulls/1','-X','PATCH','-f','state=closed')['state']=='closed','close test PR')
+          cmd('git','push','--atomic',*['--force-with-lease=refs/heads/'+k+':'+v for k,v in targets.items()],'origin',*[':refs/heads/'+k for k in targets])
+          print('::notice::Deleted 14 branches')
+          for url in runs:
+              require(api(url+'/artifacts')['total_count']==0,url)
+              api(url,'-X','DELETE')
+          print('::notice::Deleted 17 helper runs')
           PY
-          git rm .github/workflows/{fdroid,debug-build-comment}.yml
-          git add ROADMAP.md docs/agent-tools.md
-          git diff --cached --check
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Retire optional F-Droid and APK comment workflows and document Astra.4.1 limits'
-          git push origin HEAD:refs/heads/chore/astra-ci-docs
