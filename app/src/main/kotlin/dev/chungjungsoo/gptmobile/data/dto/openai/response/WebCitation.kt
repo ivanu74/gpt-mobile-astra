@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
-internal data class WebCitation(val url: String, val title: String, val start: Int, val end: Int)
+@kotlinx.serialization.Serializable
+data class WebCitation(val url: String, val title: String, val start: Int, val end: Int)
 
 // Offsets refer to the original output part, before Markdown rendering.
 internal fun parseWebCitations(annotations: List<JsonElement>): List<WebCitation> = annotations.mapNotNull { element ->

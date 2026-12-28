@@ -54,6 +54,7 @@ import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseCompletedEven
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseCreatedEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseFailedEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseInProgressEvent
+import dev.chungjungsoo.gptmobile.data.dto.openai.response.WebSearchStream
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.model.GeminiSafetySettings
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
@@ -138,8 +139,16 @@ class OpenAIResponsesAdapter @Inject constructor(
                     }
                 ).withWebSearch(platform, search)
                 val assembler = OpenAIResponsesEventAssembler()
+                val web = if (search) WebSearchStream() else null
                 var failed = false
                 api.streamResponses(request, platform.timeout, config).collect { event ->
+                    if (web != null) {
+                        val wasSearching = web.searching
+                        web.accept(event)
+                        if (wasSearching != web.searching) {
+                            emit(ProviderEvent.WebSearch(web.searching, 0, emptyList()))
+                        }
+                    }
                     if (chainPreviousResponse) {
                         when (event) {
                             is ResponseCreatedEvent -> previousResponseId = event.response.id
@@ -163,6 +172,12 @@ class OpenAIResponsesAdapter @Inject constructor(
                     }
                 }
                 val roundText = assembler.replayText()
+                if (web != null) {
+                    val citations = web.citations()
+                    if (web.searching || citations.isNotEmpty()) {
+                        emit(ProviderEvent.WebSearch(false, roundText.length, citations))
+                    }
+                }
                 if (roundText.isBlank()) {
                     assistantTextByRound.remove(exchanges.size)
                 } else {
@@ -533,6 +548,7 @@ private fun AgentToolExchange.toChatMessages(): List<ChatMessage> = listOf(
 private fun dev.chungjungsoo.gptmobile.data.dto.ApiState.toProviderEvent(): ProviderEvent? = when (this) {
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Success -> ProviderEvent.TextDelta(textChunk)
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Thinking -> ProviderEvent.ThinkingDelta(thinkingChunk)
+    is dev.chungjungsoo.gptmobile.data.dto.ApiState.WebSearch -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Notice -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Compaction -> null
     is dev.chungjungsoo.gptmobile.data.dto.ApiState.Loading -> null

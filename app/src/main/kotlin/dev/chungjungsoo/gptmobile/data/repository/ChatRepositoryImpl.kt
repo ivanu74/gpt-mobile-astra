@@ -399,6 +399,7 @@ class ChatRepositoryImpl @Inject constructor(
                             }
                         }
 
+                        is ProviderEvent.WebSearch -> emit(ApiState.WebSearch(providerEvent.active, providerEvent.roundLength, providerEvent.citations))
                         is ProviderEvent.Notice -> emit(ApiState.Notice(providerEvent.message, providerEvent.persistent))
 
                         is ProviderEvent.ToolCall -> {
@@ -452,6 +453,7 @@ class ChatRepositoryImpl @Inject constructor(
 
                             is ProviderEvent.Failed -> emit(ApiState.Error(providerEvent.message))
 
+                            is ProviderEvent.WebSearch -> emit(ApiState.WebSearch(providerEvent.active, providerEvent.roundLength, providerEvent.citations))
                             is ProviderEvent.Notice -> emit(ApiState.Notice(providerEvent.message, providerEvent.persistent))
 
                             is ProviderEvent.ToolCall -> {
