@@ -53,6 +53,8 @@ internal class ReplyUsageLedger {
         return ReplyUsage(input, cached, output, cost, speed, reasoning)
     }
 
+    fun estimate(): ReplyEstimate? = if (missingId || rounds.isEmpty()) null else estimateReply(rounds.values)
+
     private fun total(count: (ResponseObject) -> Int?): Long? {
         if (missingId || rounds.isEmpty()) return null
         var result = 0L

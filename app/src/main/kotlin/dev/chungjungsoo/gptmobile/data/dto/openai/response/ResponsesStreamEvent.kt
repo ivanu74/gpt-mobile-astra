@@ -293,7 +293,16 @@ data class ResponseObject(
     @SerialName("service_tier")
     val serviceTier: String? = null,
 
-    val model: String? = null
+    val model: String? = null,
+
+    val output: List<ResponseBillingItem>? = null
+)
+
+@Serializable
+data class ResponseBillingItem(
+    val type: String? = null,
+    val id: String? = null,
+    val status: String? = null
 )
 
 @Serializable

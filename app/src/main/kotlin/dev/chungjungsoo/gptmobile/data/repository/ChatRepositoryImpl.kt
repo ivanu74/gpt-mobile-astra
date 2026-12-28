@@ -206,7 +206,9 @@ class ChatRepositoryImpl @Inject constructor(
         platform: PlatformV2,
         runId: String
     ): Flow<ApiState> = flow {
-        val metrics = dev.chungjungsoo.gptmobile.data.model.ReplyMetricsTracker()
+        val metrics = dev.chungjungsoo.gptmobile.data.model.ReplyMetricsTracker(
+            official = platform.compatibleType == ClientType.OPENAI && ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)
+        )
         emit(ApiState.Loading)
         try {
             val resolvedTools = agentToolResolver.resolve(platform.uid)

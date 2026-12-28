@@ -26,7 +26,7 @@ internal fun ReplyStatistics(metrics: ReplyMetrics) {
     val output = metrics.output?.toString() ?: "—"
     val speed = metrics.tokensPerSecond?.let { stringResource(R.string.astra_rate, it) }
     TextButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = { open = true }) {
-        Text(listOfNotNull("↓ $input", "↑ $output", speed).joinToString("   ·   "), style = MaterialTheme.typography.labelMedium)
+        Text(listOfNotNull("↓ $input", "↑ $output", speed, metrics.estimate?.totalUsd?.let { "≈ $$it" }).joinToString("   ·   "), style = MaterialTheme.typography.labelMedium)
     }
     if (open) {
         AlertDialog(
@@ -41,6 +41,7 @@ internal fun ReplyStatistics(metrics: ReplyMetrics) {
                     metrics.firstTextMillis?.let { Text(stringResource(R.string.astra_first_text, it / 1000.0)) }
                     Text(stringResource(R.string.astra_elapsed, metrics.elapsedMillis / 1000.0))
                     speed?.let { Text(stringResource(R.string.astra_average, it)) }
+                    ReplyCostDetails(metrics.estimate)
                 }
             },
             confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) } }
