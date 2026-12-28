@@ -1,0 +1,5 @@
+<resources>
+    <string name="astra_searching_web">Поиск в интернете…</string>
+    <string name="astra_web_sources">Источники</string>
+    <string name="astra_source_open_failed">Не удалось открыть источник.</string>
+</resources>
