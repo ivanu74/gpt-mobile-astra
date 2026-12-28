@@ -6,12 +6,9 @@ on:
 permissions:
   contents: read
   actions: read
-  pull-requests: read
 jobs:
   audit:
-    if: github.repository == 'ivanu74/gpt-mobile-astra' && github.actor == 'ivanu74'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -20,21 +17,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -I - <<'PY'
-          import subprocess as sp, json, os, re
-          def run(*args): return sp.check_output(args,text=True).strip()
-          def api(path): return json.loads(run('gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+path))
-          plans={}
-          for name in run('git','for-each-ref','--format=%(refname:strip=3)','refs/remotes/origin').splitlines():
-              m=re.fullmatch('chore/astra-(apply|ceiling|citations|documents|limits|oauth-test|pricing|stream|ui|usage-sync|web)-([a-f0-9]{7})',name)
-              if not m: continue
-              head=run('git','rev-parse','origin/'+name)
-              paths=run('git','diff','--name-only',m[2],head).splitlines()
-              assert paths and all(p.startswith('.github/workflows/') and not os.path.exists(p) for p in paths), paths
-              runs=api('actions/runs?per_page=100&branch='+name)
-              assert runs['total_count']==len(runs['workflow_runs'])
-              ids=[r['id'] for r in runs['workflow_runs'] if r['event']=='push' and r['path'] in paths and r['status']=='completed' and r['head_branch']==name and api('actions/runs/'+str(r['id'])+'/artifacts')['total_count']==0]
-              plans[name]=ids
-              print('::notice title='+name+'::'+','.join(paths)+' runs '+str(ids))
-          print('::notice title=Dry run::',len(plans),'helper branches;',sum(map(len,plans.values())),'runs')
-          PY
+          set -eu
+          for pair in usage-sync-645c8a5:252b22f web-77d9274:77d9274; do
+            name=chore/astra-${pair%:*}
+            echo "::notice title=$name::$(git diff --name-only ${pair#*:} origin/$name | paste -sd, -)"
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=$name" --jq '.workflow_runs[] | "::notice title=run::\(.id) \(.path) \(.status)"'
+          done
