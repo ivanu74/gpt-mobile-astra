@@ -33,7 +33,13 @@ internal class ReplyMetricsTracker(private val official: Boolean = false, privat
         val usage = ledger.summary(duration)
         if (usage.input == null && usage.output == null) return null
         return ReplyMetrics(
-            usage.input, usage.cached, usage.output, usage.reasoning, firstText, duration, usage.outputTokensPerSecond,
+            input = usage.input,
+            cached = usage.cached,
+            output = usage.output,
+            reasoning = usage.reasoning,
+            firstTextMillis = firstText,
+            elapsedMillis = duration,
+            tokensPerSecond = usage.outputTokensPerSecond,
             estimate = if (official) ledger.estimate() else null
         )
     }
