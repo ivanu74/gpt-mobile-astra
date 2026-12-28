@@ -404,5 +404,5 @@ data class SummaryPart(
     val type: String,
 
     @SerialName("text")
-    val text: String
+    val text: String? = null
 )
