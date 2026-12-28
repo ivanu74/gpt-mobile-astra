@@ -605,7 +605,7 @@ class ToolConnectionsViewModelTest {
         networkClient().close()
     }
 
-    @Test
+    @Test(timeout = 30_000L)
     fun `OAuth launch and callback persist credential and refresh connection state`() = runBlocking {
         McpOAuthClientTest.OAuthFixtureServer().use { server ->
             val dao = FakeToolConnectionDao()
@@ -632,6 +632,9 @@ class ToolConnectionsViewModelTest {
 
             viewModel.startOAuth("connection-1")
             val authorizationUri = launch.await()
+            // The launch flow can resume this test before startOAuth clears the busy row.
+            // Simulate the browser returning only once the callback can be accepted.
+            viewModel.uiState.first { it.busyConnectionUid == null }
             val state = URI(authorizationUri).rawQuery.formValues().getValue("state")
             val completion = async(start = CoroutineStart.UNDISPATCHED) {
                 viewModel.uiState.first { uiState ->

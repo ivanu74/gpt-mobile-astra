@@ -164,6 +164,7 @@ fun OpponentChatBubble(
         disabledContainerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.38f)
     )
 
+    val webLinks = answerLinks(text, timeline)
     val noticeMessages = visibleChatRunNotices(
         stored = runNotices,
         timelineNotices = timelineNoticeMessages(timeline),
@@ -243,7 +244,7 @@ fun OpponentChatBubble(
                     }
                     QuietAssistantContent(
                         cardColor = cardColor,
-                        text = text,
+                        text = webLinks.markdown,
                         attachments = attachments,
                         showStreamingIndicator = showAnswerStreamingIndicator && text.isNotBlank(),
                         contentIdentity = contentIdentity,
@@ -253,7 +254,7 @@ fun OpponentChatBubble(
             } else {
                 QuietAssistantContent(
                     cardColor = cardColor,
-                    text = text,
+                    text = webLinks.markdown,
                     attachments = attachments,
                     showStreamingIndicator = showAnswerStreamingIndicator,
                     contentIdentity = contentIdentity,
@@ -262,6 +263,7 @@ fun OpponentChatBubble(
             }
         }
 
+        WebSources(webLinks, isLoading && timeline.any { it.searching })
         if (!isLoading) {
             Row(
                 modifier = Modifier.padding(start = 16.dp)

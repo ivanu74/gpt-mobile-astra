@@ -12,6 +12,8 @@ An Android chat app for using your own API keys, comparing models, and asking qu
 
 Astra is an independent fork of [GPT Mobile](https://github.com/Taewan-P/gpt_mobile). It adds controls for OpenAI reasoning and priority processing while retaining support for other providers and optional on-device models. The app uses Kotlin, Jetpack Compose, and Material 3.
 
+See the [development roadmap](ROADMAP.md) for milestones and upcoming features.
+
 ## Install and update
 
 1. Open [GPT Mobile Astra Release](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml) while signed in to GitHub.
@@ -31,6 +33,10 @@ Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Oll
 - **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.
 - **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat.
 - **Fast Mode:** Turn this on for an eligible Astra profile to request priority processing (`service_tier: priority`) from the official OpenAI API. It is off by default and may cost more. The setting applies only to that profile.
+
+## OpenAI Web Search
+
+In chat, select **Web search** for an eligible OpenAI profile and confirm the cost notice. This setting is off by default and applies across chats using that profile. Tap again to disable it. OpenAI decides when to search and may bill separately. Search queries can reflect your messages and attachments. No separate search API key is required. External search tools and MCP assignments are independent.
 
 ## Attach documents
 

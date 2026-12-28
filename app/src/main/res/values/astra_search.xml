@@ -1,0 +1,5 @@
+<resources>
+    <string name="astra_search_label">Web search · %1$s</string>
+    <string name="astra_search_cost">Allow OpenAI to search the web in all chats using this profile? Queries may include details from messages and attachments. Searches may cost extra.</string>
+    <string name="astra_search_failed">Could not save the web search setting.</string>
+</resources>

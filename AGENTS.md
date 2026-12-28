@@ -2,6 +2,10 @@
 
 This file provides guidance to AI coding agents working on this Android codebase.
 
+## Astra roadmap
+
+Update [ROADMAP.md](ROADMAP.md) in every feature PR. Keep documentation in English and distinguish merged code from device validation.
+
 ## Project Overview
 
 GPT Mobile is an Android chat app supporting multiple AI providers (OpenAI, Anthropic, Google, Groq, Ollama, OpenRouter). Built with Kotlin, Jetpack Compose, MVVM architecture, and Hilt DI.
