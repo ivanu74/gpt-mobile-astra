@@ -224,7 +224,7 @@ fun AboutPageItem(
 ) {
     SettingItem(
         title = stringResource(R.string.about),
-        description = stringResource(R.string.about_description),
+        description = stringResource(R.string.astra_about_summary),
         onItemClick = onItemClick,
         showTrailingIcon = true,
         showLeadingIcon = false
@@ -266,7 +266,7 @@ private fun ThemeSettingsSheet(
                     themeViewModel.updateDynamicTheme(theme)
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
             Text(
                 text = stringResource(R.string.theme_mode),
                 style = MaterialTheme.typography.titleMedium,
