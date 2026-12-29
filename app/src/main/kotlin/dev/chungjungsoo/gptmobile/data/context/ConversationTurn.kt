@@ -5,5 +5,6 @@ import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 data class ConversationTurn(
     val userMessage: MessageV2,
     val assistantMessage: MessageV2?,
-    val isCurrentTurn: Boolean
+    val isCurrentTurn: Boolean,
+    val isToolHistory: Boolean = false
 )
