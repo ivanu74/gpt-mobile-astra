@@ -22,6 +22,8 @@ See the [development roadmap](ROADMAP.md) for milestones and upcoming features.
 
 Astra uses the package ID `dev.chungjungsoo.gptmobile.astra`, so it can run alongside the original GPT Mobile app. To update Astra without uninstalling it, install a newer APK signed with the same release key. The original app's store listings do not distribute Astra updates.
 
+Open **Settings → About** and tap **GPT Mobile Astra** to copy the installed version and build number. The same screen links to the source code, these installation instructions and the project license. Third-party licenses are available in the app.
+
 ## Start a chat
 
 Open **Settings**, add a provider profile, enter your API key for hosted models, and choose a model. Enable the profile and select it when starting a chat. Select multiple profiles to compare their replies to the same message. Each hosted provider may bill you separately.
@@ -85,7 +87,7 @@ These screenshots show the original GPT Mobile interface. Astra's controls may d
 
 ## Contributing
 
-Issues and pull requests are welcome. Please describe how to reproduce bugs and include the Android version, app build, and provider. Remove API keys, private messages, and sensitive file contents from logs and screenshots.
+Pull requests are welcome. Please describe how to reproduce bugs and include the Android version, app build, and provider. Remove API keys, private messages, and sensitive file contents from logs and screenshots.
 
 ## License
 

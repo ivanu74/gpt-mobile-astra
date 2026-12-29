@@ -9,8 +9,8 @@
 | Astra.3 | PDF, Office documents and source files | Merged; device validation pending |
 | Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | Merged; device validation in progress |
 | Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; initial device checks passed, conflict reported |
-| Astra.4.2 | Resumable stream recovery and function call validation errors | In review; device validation pending |
-| Astra.5 | Android sharing, voice messages and audio files | Planned |
+| Astra.4.2 | Resumable stream recovery and function call validation errors | Merged; device validation pending |
+| Astra.5 | Android sharing, About screen, voice messages and audio files | In progress; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -38,6 +38,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 ### Astra.5
 
+- **About.** Show the installed Astra version and build, keep the app description in English, and link to Astra source, installation instructions and licenses. Verify copying the version, opening links and viewing third-party notices on a device.
 - **Android Share.** Accept shared text and files in an editable draft. Validate access, format and size before sending. Never send automatically.
 - **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
 
