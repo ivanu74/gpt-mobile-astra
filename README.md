@@ -33,7 +33,7 @@ Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Oll
 ## OpenAI controls
 
 - **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.
-- **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat. Select multiple profiles to compare their replies to the same message. Each hosted provider may bill you separately.
+- **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat.
 - **Fast Mode:** Turn this on for an eligible Astra profile to request priority processing (`service_tier: priority`) from the official OpenAI API. It is off by default and may cost more. The setting applies only to that profile.
 
 ## OpenAI Web Search
