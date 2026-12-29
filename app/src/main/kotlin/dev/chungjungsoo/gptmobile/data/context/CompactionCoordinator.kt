@@ -37,7 +37,8 @@ class CompactionCoordinator(
             CompactionKeys.sourceFingerprint(turns, platform, evidence, toolNames),
             prepared.coveredTurnCount,
             prepared.sourcePrefixFingerprint,
-            totalTokens
+            totalTokens,
+            prepared.turns.firstOrNull { it.isToolHistory }?.userMessage?.content
         )
     }
 
@@ -52,6 +53,7 @@ class CompactionCoordinator(
         force: Boolean = false,
         protectCurrent: Boolean = true,
         outputReserve: Int? = null,
+        history: ToolHistory = ToolHistory(),
         onCompactionState: (suspend (Boolean) -> Unit)? = null
     ): CompactionOutcome {
         val eligible = contextBuilder.build(userMessages, assistantMessages, platform)
@@ -79,15 +81,25 @@ class CompactionCoordinator(
                 it.sourcePrefixFingerprint == fingerprint(eligible.take(it.coveredTurnCount))
         }?.let(::decodeCheckpoint)
         val preserved = existing?.takeIf { previous != null }
+        // The ledger is rebuilt from selected traces, not embedded in an opaque or lossy summary.
+        // Budget the actual envelope once and do not invalidate a prefix when newer evidence arrives.
+        val ledger = try {
+            history.render(minOf(limit / 8, ((room - currentCost) / 3).tokenCount()))
+        } catch (failure: SummaryFailure) {
+            val diagnostic = CompactDiagnostic(if (force) CompactMode.MANUAL else CompactMode.AUTO, limit, problem = failure.problem)
+            return engine.observe(diagnostic, onCompactionState) { CompactionOutcome.Failed(failure.problem.name, preserved) }
+        }
+        val ledgerCost = ledger?.let(TokenEstimator::estimateTurn) ?: 0
         val covered = preserved?.coveredTurnCount ?: 0
         val remaining = eligible.drop(covered)
         val uncovered = if (preserved == null) toolEvidence else evidenceForTurns(remaining, toolEvidence)
         val priorSummary = listOfNotNull(previous?.summaryText?.let(::summaryTurn))
-        val restored = priorSummary + attributedTurnsForCompaction(remaining, uncovered)
+        val restored = priorSummary + listOfNotNull(ledger) + attributedTurnsForCompaction(remaining, uncovered)
         val rawEstimate = fixed + TokenEstimator.estimateTurns(restored) + TokenEstimator.estimateText(previous?.nativeItemsJson)
         val baseline = usageBaselines[chatId to platform.uid]?.takeIf {
             it.turnCount <= eligible.size &&
                 it.coveredTurnCount == covered &&
+                it.ledger == ledger?.userMessage?.content &&
                 (preserved == null || it.checkpointFingerprint == preserved.sourcePrefixFingerprint) &&
                 it.sourceFingerprint == CompactionKeys.sourceFingerprint(eligible.take(it.turnCount), platform, toolEvidence, toolDefinitionNames)
         }
@@ -101,7 +113,7 @@ class CompactionCoordinator(
             outputReserve = reserve,
             instructionTokens = instructions,
             toolDefinitionTokens = toolDefinitionTokens,
-            toolEvidenceTokens = TokenEstimator.estimateEvidence(evidence),
+            toolEvidenceTokens = (ledgerCost.toLong() + TokenEstimator.estimateEvidence(evidence)).tokenCount(),
             remaining = (limit - cost - reserve).coerceAtLeast(Int.MIN_VALUE.toLong()).toInt()
         )
         fun ready() = CompactionOutcome.Ready(
@@ -119,12 +131,12 @@ class CompactionCoordinator(
         )
         val over = estimated + reserve >= limit
         if (!force && !over) return ready()
-        val tailSize = if (protectCurrent) retainedCount(remaining, uncovered, maxOf(room / 4, currentCost.toLong()), current != null) else 0
+        val tailSize = if (protectCurrent) retainedCount(remaining, uncovered, maxOf((room - ledgerCost) / 4, currentCost.toLong()), current != null) else 0
         val prefix = remaining.dropLast(tailSize)
         if (prefix.isEmpty() && !over) return ready()
         val tail = remaining.takeLast(tailSize)
         val tailEvidence = evidenceForTurns(tail, uncovered)
-        val retained = attributedTurnsForCompaction(tail, tailEvidence)
+        val retained = listOfNotNull(ledger) + attributedTurnsForCompaction(tail, tailEvidence)
         val prefixEvidence = evidenceForTurns(prefix, uncovered)
         val source = priorSummary + attributedTurnsForCompaction(prefix, prefixEvidence)
         val coveredTurns = eligible.take(covered + prefix.size)
@@ -258,7 +270,8 @@ class CompactionCoordinator(
         val sourceFingerprint: String,
         val coveredTurnCount: Int,
         val checkpointFingerprint: String,
-        val totalTokens: Int
+        val totalTokens: Int,
+        val ledger: String?
     )
 
     companion object {

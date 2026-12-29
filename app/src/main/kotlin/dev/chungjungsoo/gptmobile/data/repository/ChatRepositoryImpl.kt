@@ -20,6 +20,7 @@ import dev.chungjungsoo.gptmobile.data.agent.provider.OpenAICompatibleAdapter
 import dev.chungjungsoo.gptmobile.data.agent.provider.OpenAIResponsesAdapter
 import dev.chungjungsoo.gptmobile.data.agent.provider.ProviderAttachmentEncoder
 import dev.chungjungsoo.gptmobile.data.agent.tool.AgentToolResolver
+import dev.chungjungsoo.gptmobile.data.agent.tool.McpReplayGuard
 import dev.chungjungsoo.gptmobile.data.agent.tool.ResolvedAgentTool
 import dev.chungjungsoo.gptmobile.data.context.AnthropicNativeCompactor
 import dev.chungjungsoo.gptmobile.data.context.ApiErrorKind
@@ -43,9 +44,9 @@ import dev.chungjungsoo.gptmobile.data.context.RemoteContextWindowLookup
 import dev.chungjungsoo.gptmobile.data.context.SummaryFailure
 import dev.chungjungsoo.gptmobile.data.context.TextContextCompactor
 import dev.chungjungsoo.gptmobile.data.context.TokenEstimator
-import dev.chungjungsoo.gptmobile.data.context.ToolEvidence
 import dev.chungjungsoo.gptmobile.data.context.attributedTurnsForCompaction
 import dev.chungjungsoo.gptmobile.data.context.groupPersistedConversation
+import dev.chungjungsoo.gptmobile.data.context.loadToolHistory
 import dev.chungjungsoo.gptmobile.data.context.outputReserveTokens
 import dev.chungjungsoo.gptmobile.data.context.tokenCount
 import dev.chungjungsoo.gptmobile.data.database.dao.AgentPersistenceDao
@@ -67,7 +68,6 @@ import dev.chungjungsoo.gptmobile.data.database.entity.PersistAgentTurnResult
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.ToolEvent
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveContent
-import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
 import dev.chungjungsoo.gptmobile.data.datastore.AgentLimitStore
 import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.dto.ApiState
@@ -221,9 +221,12 @@ class ChatRepositoryImpl @Inject constructor(
         )
         emit(ApiState.Loading)
         try {
-            val resolvedTools = agentToolResolver.resolve(platform.uid)
+            val guard = McpReplayGuard(
+                contextString(R.string.astra_mcp_replay_blocked, "Duplicate call blocked. Check remote state before retrying."),
+                strictIds = platform.compatibleType == ClientType.OPENAI && ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)
+            )
+            val resolvedTools = agentToolResolver.resolve(platform.uid).map(guard::protect)
             val chatId = userMessages.firstOrNull()?.chatId ?: 0
-            val toolEvidence = loadToolEvidence(assistantMessages, platform)
             val toolDefinitionTokens = estimateAssignedToolDefinitionTokens(resolvedTools)
             val outputReserve = outputReserveTokens(platform, resolvedTools.isNotEmpty())
             val outcome = compactionCoordinator.prepare(
@@ -231,7 +234,7 @@ class ChatRepositoryImpl @Inject constructor(
                 userMessages = userMessages,
                 assistantMessages = assistantMessages,
                 platform = platform,
-                toolEvidence = toolEvidence,
+                history = loadToolHistory(assistantMessages, platform.uid, agentPersistenceDao::getToolEvents),
                 toolDefinitionTokens = toolDefinitionTokens,
                 toolDefinitionNames = resolvedTools.map { it.tool.definition.name },
                 outputReserve = outputReserve,
@@ -294,9 +297,8 @@ class ChatRepositoryImpl @Inject constructor(
                     exchanges: List<AgentToolExchange>
                 ) = inner.streamRound(tools, exchanges)
             }
-            val live = LiveCompaction(compactionCoordinator.engine, prepared) {
-                val history = contextBuilder.build(userMessages, assistantMessages, platform).dropLast(1)
-                attributedTurnsForCompaction(history, toolEvidence)
+            val live = LiveCompaction(compactionCoordinator.engine, prepared, resolvedTools) {
+                contextBuilder.build(userMessages, assistantMessages, platform).dropLast(1)
             }
             val assistantProgress = StringBuilder()
             var runCompleted = false
@@ -428,7 +430,8 @@ class ChatRepositoryImpl @Inject constructor(
             }
             if (runCompleted) metrics.finish()?.let { emit(ApiState.Metrics(it)) }
             val usage = live.usage
-            if (runCompleted && !live.compacted && usage != null && userMessages.isNotEmpty()) {
+            // A final tool round includes full live payloads, unlike the next request's ledger.
+            if (runCompleted && !live.hasExchanges && usage != null && userMessages.isNotEmpty()) {
                 val completedMessages = assistantMessages.toMutableList()
                 while (completedMessages.size < userMessages.size) completedMessages += emptyList<MessageV2>()
                 completedMessages[completedMessages.lastIndex] = listOf(
@@ -438,7 +441,7 @@ class ChatRepositoryImpl @Inject constructor(
                     chatId,
                     platform,
                     contextBuilder.build(userMessages, completedMessages, platform),
-                    loadToolEvidence(completedMessages, platform),
+                    emptyList(),
                     resolvedTools.map { it.tool.definition.name },
                     prepared,
                     (usage.inputTokens.toLong() + usage.outputTokens).tokenCount()
@@ -738,7 +741,7 @@ class ChatRepositoryImpl @Inject constructor(
             userMessages = grouped.first,
             assistantMessages = grouped.second,
             platform = platform,
-            toolEvidence = loadToolEvidence(grouped.second, platform),
+            history = loadToolHistory(grouped.second, platform.uid, agentPersistenceDao::getToolEvents),
             toolDefinitionTokens = estimateAssignedToolDefinitionTokens(resolvedTools),
             toolDefinitionNames = resolvedTools.map { it.tool.definition.name },
             force = true,
@@ -821,22 +824,6 @@ class ChatRepositoryImpl @Inject constructor(
             ClientType.GOOGLE -> geminiAdapter.openSession(preparedTurns, platform)
 
             ClientType.LITERT_LM -> liteRtLmAdapter.openSession(preparedTurns, platform, tools)
-        }
-    }
-
-    private suspend fun loadToolEvidence(assistantMessages: List<List<MessageV2>>, platform: PlatformV2): List<ToolEvidence> {
-        val runIds = assistantMessages.flatten()
-            .filter { it.platformType == platform.uid }
-            .mapNotNull { it.effectiveRunId() }
-            .distinct()
-        if (runIds.isEmpty()) return emptyList()
-        return agentPersistenceDao.getToolEvents(runIds).map { event ->
-            ToolEvidence(
-                runId = event.runId,
-                toolName = event.toolName,
-                result = "Arguments: ${event.arguments}\nOutcome: ${event.result.orEmpty()}",
-                isError = event.isError
-            )
         }
     }
 

@@ -11,7 +11,7 @@
 | Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; initial device checks passed, conflict reported |
 | Astra.4.2 | Resumable stream recovery and function call validation errors | Merged; device validation pending |
 | Astra.4.3 | Ktor UTF-8 streaming fix and local validation diagnostics | Merged; device validation pending |
-| Astra.4.4 | Compaction reliability and bounded historical MCP evidence | In progress; device validation pending |
+| Astra.4.4 | Compaction reliability and bounded historical MCP evidence | Compaction merged; MCP history in review; device validation pending |
 | Astra.5 | Android sharing, About screen, voice messages and audio files | About merged; sharing in progress; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
@@ -32,6 +32,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #15](https://github.com/ivanu74/gpt-mobile-astra/pull/15): Show the installed Astra version and build, app description, project links and licenses.
 - [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
 - [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten OpenAI function validation errors in a private on-device log.
+- [PR #18](https://github.com/ivanu74/gpt-mobile-astra/pull/18): Budget retained outcomes, adapt summary retries, preserve the full OpenAI compact window and avoid replaying covered exchanges. Share the private diagnostic log.
 
 ## Upcoming features and acceptance criteria
 
@@ -42,8 +43,8 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 ### Astra.4.4
 
-- **Compaction reliability (in review).** Budget the retained turns with their outcomes, use provider usage when available and tighten oversized summary retries. Preserve the complete standalone OpenAI window. Keep in-run checkpoints transient, avoid replay of covered exchanges and share the ten-entry log without payloads.
-- **Historical MCP evidence (next PR).** Reduce repeated source files, write arguments and CI output without deleting local traces. Preserve confirmed and uncertain operation outcomes separately and prevent known duplicate writes. Use synthetic tools for all write tests.
+- **Historical MCP evidence (in review).** Rebuild a bounded record from saved traces without replaying source files, write bodies or logs. Keep confirmed and uncertain changes outside generated summaries. Verify at least 90% estimated reduction on a synthetic repeated-source fixture.
+- **Replay protection (in review).** Reserve possible writes before concurrent execution. Keep reservations for one reply across compaction and uncertain results. Test duplicate IDs, reordered arguments, independent servers and fresh replies with synthetic tools only. This is not server-side idempotency.
 - **Device validation pending.** Try manual and automatic compaction in a long Russian development chat, continue after two compactions, reopen the chat and check the original messages, selected revisions and attachments. Test cancellation, failures, fallback diagnostics and both locales. Verify an additional provider and a local model if available.
 
 ### Astra.5
