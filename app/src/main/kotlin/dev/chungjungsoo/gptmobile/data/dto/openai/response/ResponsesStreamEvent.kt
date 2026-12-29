@@ -2,6 +2,7 @@ package dev.chungjungsoo.gptmobile.data.dto.openai.response
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
@@ -11,7 +12,11 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 @JsonClassDiscriminator("type")
-sealed class ResponsesStreamEvent
+sealed class ResponsesStreamEvent {
+    // Local transport metadata only; never take the attempt count from the wire.
+    @Transient
+    internal var resumeAttempt: Int = 0
+}
 
 /**
  * Emitted when a delta is added to reasoning summary text.
@@ -134,7 +139,9 @@ data class OutputTextDoneEvent(
 @SerialName("response.completed")
 data class ResponseCompletedEvent(
     @SerialName("response")
-    val response: ResponseObject
+    val response: ResponseObject,
+    @SerialName("sequence_number")
+    val sequence: Int? = null
 ) : ResponsesStreamEvent()
 
 /**
@@ -244,7 +251,9 @@ data class OutputItemDoneEvent(
     val outputIndex: Int,
 
     @SerialName("item")
-    val item: OutputItem
+    val item: OutputItem,
+    @SerialName("sequence_number")
+    val sequence: Int? = null
 ) : ResponsesStreamEvent()
 
 @Serializable
@@ -256,7 +265,9 @@ data class FunctionCallArgumentsDeltaEvent(
     val outputIndex: Int,
     @SerialName("delta")
     val delta: String
-) : ResponsesStreamEvent()
+) : ResponsesStreamEvent() {
+    override fun toString(): String = "FunctionCallArgumentsDeltaEvent(outputIndex=$outputIndex)"
+}
 
 @Serializable
 @SerialName("response.function_call_arguments.done")
@@ -266,8 +277,12 @@ data class FunctionCallArgumentsDoneEvent(
     @SerialName("output_index")
     val outputIndex: Int,
     @SerialName("arguments")
-    val arguments: String
-) : ResponsesStreamEvent()
+    val arguments: String,
+    @SerialName("sequence_number")
+    val sequence: Int? = null
+) : ResponsesStreamEvent() {
+    override fun toString(): String = "FunctionCallArgumentsDoneEvent(outputIndex=$outputIndex, sequence=$sequence)"
+}
 
 /**
  * Catch-all for unrecognized events
@@ -302,8 +317,14 @@ data class ResponseObject(
 data class ResponseBillingItem(
     val type: String? = null,
     val id: String? = null,
-    val status: String? = null
-)
+    val status: String? = null,
+    @SerialName("call_id")
+    val callId: String? = null,
+    val name: String? = null,
+    val arguments: String? = null
+) {
+    override fun toString(): String = "ResponseBillingItem(type=$type, status=$status)"
+}
 
 @Serializable
 data class ResponseUsage(
@@ -371,8 +392,11 @@ data class OutputItem(
     val name: String? = null,
 
     @SerialName("arguments")
-    val arguments: String? = null
-)
+    val arguments: String? = null,
+    val status: String? = null
+) {
+    override fun toString(): String = "OutputItem(type=$type, status=$status)"
+}
 
 @Serializable
 data class SummaryPart(

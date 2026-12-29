@@ -67,6 +67,8 @@ When you send a document, Astra uploads a copy to the OpenAI Files API and passe
 
 Open **Settings → Tools → Agent limits** to adjust the limits for new runs. Defaults: 32 model rounds (including the final answer), 128 tool calls, 4 concurrent calls, 30 minutes per run, 120 seconds per tool and 256 KiB per tool result. Higher limits may increase API costs and memory use. These limits govern the app-managed loop, not tools executed internally by providers. Network and provider limits may be lower.
 
+If streamed function arguments disagree on the official OpenAI API, Astra stops before running any app-managed tools in that round, even with resumable replies enabled. **Before retrying a write, check the remote service.** Earlier rounds may have already made changes, and a manual retry starts a new run.
+
 ## Privacy
 
 Astra stores chat history locally. Hosted chats send messages and relevant attachments to the providers you select. Assigned tools may receive data needed to perform their tasks. Credentials are encrypted using Android Keystore and excluded from backup and export.

@@ -8,7 +8,8 @@
 | Astra.2 | GPT-6 presets, reasoning controls and Fast Mode | Merged |
 | Astra.3 | PDF, Office documents and source files | Merged; device validation pending |
 | Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | Merged; device validation in progress |
-| Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; device validation pending |
+| Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; initial device checks passed, conflict reported |
+| Astra.4.2 | Resumable stream recovery and function call validation errors | In review; device validation pending |
 | Astra.5 | Android sharing, voice messages and audio files | Planned |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
@@ -27,9 +28,13 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 - [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
 
-**Astra.4.1 device checks pending:** Test read-only GitHub MCP requests with resumable replies off and on. Manual retries may repeat actions.
-
 ## Upcoming features and acceptance criteria
+
+### Astra.4.2
+
+- Resume interrupted transport only when safe. Do not reconnect after a collector failure or cancellation.
+- Reject the entire round on conflicting arguments, including disagreements with optional final response metadata. Do not substitute the last snapshot. Report the failure in English or Russian without exposing arguments.
+- Verify on device with read-only GitHub MCP requests, resumable replies off and on, including cancellation and a network interruption. Synthetic conflicts and large file payloads use local test fixtures, not real writes. The cause of the original snapshot disagreement is not known.
 
 ### Astra.5
 
