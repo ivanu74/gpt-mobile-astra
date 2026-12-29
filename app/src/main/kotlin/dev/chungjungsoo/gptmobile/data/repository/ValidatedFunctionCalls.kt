@@ -50,7 +50,9 @@ internal fun Flow<ResponsesStreamEvent>.validatedFunctionCalls(
 
             is FunctionCallArgumentsDoneEvent -> slot(event.outputIndex, event.itemId).finish(
                 event.arguments,
-                Snapshot("arguments.done", event.sequence, event.resumeAttempt, event.arguments)
+                "arguments.done",
+                event.sequence,
+                event.resumeAttempt
             )
 
             is OutputItemDoneEvent -> if (event.item.type == "function_call") {
@@ -58,7 +60,7 @@ internal fun Flow<ResponsesStreamEvent>.validatedFunctionCalls(
                 validate(event.item.status == null || event.item.status == "completed", "item_status", event.outputIndex)
                 call.identify(event.item)
                 event.item.arguments?.let {
-                    call.finish(it, Snapshot("item.done", event.sequence, event.resumeAttempt, it))
+                    call.finish(it, "item.done", event.sequence, event.resumeAttempt)
                 }
             } else {
                 emit(event)
@@ -116,20 +118,31 @@ private fun validate(valid: Boolean, reason: String, index: Int? = null) {
     if (!valid) throw FunctionCallFailure("$reason index=$index")
 }
 
-// Count the argument JSON as received, not the whole SSE envelope. Do not retain the raw string.
-private class Snapshot(private val source: String, private val sequence: Int?, private val attempt: Int, raw: String) {
-    private val chars = raw.length
-    private val replacements = raw.count { it == '\uFFFD' }
-    private val bytes = raw.encodeToByteArray().size
-
-    override fun toString(): String = "$source sequence=$sequence attempt=$attempt chars=$chars bytes=$bytes U+FFFD=$replacements"
+// Measure the decoded argument JSON without retaining it or allocating another payload-sized buffer.
+private fun snapshotDetails(raw: String, source: String, sequence: Int?, attempt: Int): String {
+    var bytes = 0L
+    var replacements = 0
+    var offset = 0
+    while (offset < raw.length) {
+        val point = raw.codePointAt(offset)
+        if (point == 0xFFFD) replacements++
+        bytes += when {
+            point < 0x80 -> 1
+            point < 0x800 -> 2
+            point in 0xD800..0xDFFF -> 1 // JVM UTF-8 encoder substitutes '?' for an unpaired surrogate.
+            point < 0x10000 -> 3
+            else -> 4
+        }
+        offset += Character.charCount(point)
+    }
+    return "$source sequence=$sequence attempt=$attempt chars=${raw.length} bytes=$bytes U+FFFD=$replacements"
 }
 
 private class CallSlot(val id: String, private val index: Int) {
     private var name: String? = null
     private var callId: String? = null
     private var arguments: JsonObject? = null
-    private var first: Snapshot? = null
+    private var first: String? = null
 
     fun identify(item: OutputItem) {
         item.name?.let {
@@ -142,19 +155,20 @@ private class CallSlot(val id: String, private val index: Int) {
         }
     }
 
-    fun finish(raw: String, source: Snapshot) {
+    fun finish(raw: String, source: String, sequence: Int?, attempt: Int) {
+        fun details() = snapshotDetails(raw, source, sequence, attempt)
         val parsed = try {
             Json.parseToJsonElement(raw) as? JsonObject
         } catch (_: IllegalArgumentException) {
             null
-        } ?: throw FunctionCallFailure("invalid_arguments index=$index source=$source")
+        } ?: throw FunctionCallFailure("invalid_arguments index=$index source=${details()}")
         val prior = arguments
         if (prior == null) {
             arguments = parsed
-            first = source
+            first = details()
         } else if (prior != parsed) {
             val difference = if (prior.keys == parsed.keys) "values" else "keys"
-            throw FunctionCallFailure("conflict=$difference index=$index first=$first next=$source", conflict = true)
+            throw FunctionCallFailure("conflict=$difference index=$index first=$first next=${details()}", conflict = true)
         }
     }
 
@@ -165,7 +179,7 @@ private class CallSlot(val id: String, private val index: Int) {
         // A completed response can corroborate a snapshot, never supply a missing one.
         item.arguments?.let {
             validate(arguments != null, "missing_snapshot", index)
-            finish(it, Snapshot("response.completed", event.sequence, event.resumeAttempt, it))
+            finish(it, "response.completed", event.sequence, event.resumeAttempt)
         }
     }
 
