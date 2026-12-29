@@ -10,6 +10,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
+import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 import dev.chungjungsoo.gptmobile.data.model.ClientType
 import dev.chungjungsoo.gptmobile.data.network.NetworkClient
 import dev.chungjungsoo.gptmobile.data.repository.FakeModelCatalogRepository
@@ -171,13 +172,14 @@ class CompactionReliabilityTest {
     }
 
     @Test
-    fun repeatedMidRunCompactionUsesOnlyUncoveredExchangesAndKeepsCurrentInput() = runBlocking {
+    fun repeatedMidRunCompactionCarriesTheTaskWithoutReissuingIt() = runBlocking {
         val batches = mutableListOf<String>()
         val coordinator = coordinator { _, _, turns ->
             batches += turns.joinToString { it.userMessage.content }
             GeneratedSummary("summary-${batches.size}", true)
         }
-        val initial = coordinator.prepare(1, users, replies, platform) as CompactionOutcome.Ready
+        val task = user("CALL-ONCE: save the report and explain the result")
+        val initial = coordinator.prepare(1, listOf(users.first(), task), replies, platform) as CompactionOutcome.Ready
         val live = LiveCompaction(coordinator.engine, initial.prepared) { error("unexpected rebuild") }
         val progress = StringBuilder("first-progress")
         val reopened = mutableListOf<PreparedContext>()
@@ -189,6 +191,7 @@ class CompactionReliabilityTest {
         assertEquals(listOf(second), retained)
         assertTrue("first-payload" in batches.single())
         assertFalse("second-payload" in batches.single())
+        assertTrue(task.content in batches.single())
         progress.append("later-progress")
         live.usage = ProviderEvent.Usage(1950, 80)
         val third = exchange("three", "third-payload", "recent")
@@ -198,9 +201,52 @@ class CompactionReliabilityTest {
         assertTrue("second-payload" in batches.last())
         assertFalse("first-payload" in batches.last())
         assertFalse("first-progress" in batches.last())
-        assertTrue(reopened.all { it.turns.last().userMessage == users.last() })
+        assertFalse("CALL-ONCE" in batches.last())
+        assertEquals(2, reopened.size)
+        reopened.forEach { context ->
+            assertTrue(context.turns.none { "CALL-ONCE" in it.userMessage.content })
+            assertTrue(context.turns.last().isCurrentTurn)
+            assertTrue("Do not repeat" in context.turns.last().userMessage.content)
+        }
+        assertEquals(task, initial.prepared.turns.last().userMessage)
         assertTrue(reopened.last().turns.any { "one completed" in it.userMessage.content })
         assertNull(store.getCheckpoint(1, platform.uid))
+    }
+
+    @Test
+    fun nativeFallbackRebuildsTaskAndBudgetsAttachmentsOnlyOnContinuation() = runBlocking {
+        val image = ChatAttachment("/tmp/image", "", "image.png", "image/png", 20)
+        val task = user("CALL-ONCE: publish the image").copy(id = 9, attachments = listOf(image))
+        val original = ConversationTurn(task, null, true)
+        val initial = PreparedContext(
+            instructions = null,
+            turns = listOf(original),
+            nativeItemsJson = """[{"type":"compaction","encrypted_content":"opaque"}]""",
+            representation = CompactionRepresentation.NATIVE_OPENAI,
+            tokenBudget = TokenBudget(8192, 3200, 128, 0, 0, remaining = 4864),
+            coveredTurnCount = 1,
+            sourcePrefixFingerprint = "prior"
+        )
+        val source = mutableListOf<ConversationTurn>()
+        val coordinator = coordinator { _, _, turns ->
+            source += turns.dropLast(1)
+            GeneratedSummary("Image published. Explain the result.", true)
+        }
+        val live = LiveCompaction(coordinator.engine, initial) { listOf(summaryTurn("Earlier history")) }
+        live.usage = ProviderEvent.Usage(8100, 50)
+        val reopened = mutableListOf<PreparedContext>()
+        val retained = live.afterExchange(listOf(exchange("once", "payload", "done")), StringBuilder(), platform, {}) { reopened += it }
+        assertTrue(retained.isEmpty())
+        assertTrue(source.any { "Earlier history" in it.userMessage.content })
+        assertEquals(1, source.count { task.content in it.userMessage.content })
+        assertTrue(source.all { it.userMessage.attachments.isEmpty() })
+        val next = reopened.single()
+        assertNull(next.nativeItemsJson)
+        assertTrue(next.turns.none { "CALL-ONCE" in it.userMessage.content })
+        assertEquals(listOf(image), next.turns.flatMap { it.userMessage.attachments })
+        assertEquals(0, next.turns.last().userMessage.id)
+        assertEquals(TokenEstimator.estimateTurns(next.turns), next.tokenBudget.estimatedInputTokens)
+        assertEquals(task, initial.turns.single().userMessage)
     }
 
     private fun exchange(id: String, payload: String, outcome: String) = AgentToolExchange(

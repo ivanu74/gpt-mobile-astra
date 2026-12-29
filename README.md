@@ -33,7 +33,7 @@ Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Oll
 ## OpenAI controls
 
 - **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.
-- **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat.
+- **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat. Select multiple profiles to compare their replies to the same message. Each hosted provider may bill you separately.
 - **Fast Mode:** Turn this on for an eligible Astra profile to request priority processing (`service_tier: priority`) from the official OpenAI API. It is off by default and may cost more. The setting applies only to that profile.
 
 ## OpenAI Web Search
@@ -73,7 +73,7 @@ If streamed function arguments disagree on the official OpenAI API, Astra stops 
 
 ## Long chats and agent errors
 
-Automatic and manual compaction shorten the context sent to the model, not the conversation saved on your device. Astra keeps the current request and budgets recent turns together with their tool results. During a run, it starts a fresh session after compaction and sends only exchanges not covered by the new checkpoint. This does not guarantee that a model will never request the same action again.
+Automatic and manual compaction shorten the context sent to the model, not the conversation saved on your device. Before a run, Astra keeps the current request intact and budgets recent turns together with their tool results. If compaction occurs after a tool round, Astra includes the task in the checkpoint source rather than appending the original command as a new request. The fresh session receives a continuation instruction, the current attachments, operation statuses and any exchanges not covered by the checkpoint. This does not guarantee that a model will never request the same action again.
 
 Astra uses [OpenAI standalone compaction](https://developers.openai.com/api/docs/guides/compaction/) on eligible requests and keeps the complete returned window. When native compaction is unavailable or unusable, the same profile can summarize history in batches without tools or Web Search. Auxiliary requests can cost extra. Local token estimates are approximate. If compaction fails, the original chat and last valid checkpoint are kept.
 
