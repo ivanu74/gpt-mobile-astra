@@ -172,7 +172,7 @@ class ChatRepositoryImpl @Inject constructor(
         modelCatalogRepository = modelCatalogRepository,
         deviceSocModel = deviceSocModel,
         npuUnavailableGpuNotice = contextString(
-            R.string.local_platform_npu_available_gpu,
+            R.string.local_platform_npu_unavailable_gpu,
             LiteRtLmAdapter.DEFAULT_NPU_UNAVAILABLE_GPU
         ),
         requestModelReplacement = localModelReplacementCoordinator::request,
@@ -531,7 +531,7 @@ class ChatRepositoryImpl @Inject constructor(
 
     override fun observeMessagesV2(chatId: Int): Flow<List<MessageV2>> = messageV2Dao.observeMessages(chatId)
 
-    override suspend fun observeAgentRuns(chatId: Int) = agentRunDao.observeByChatId(chatId)
+    override fun observeAgentRuns(chatId: Int) = agentRunDao.observeByChatId(chatId)
 
     override fun observeToolEvents(chatId: Int): Flow<List<ToolEvent>> = toolEventRecorder.observeChat(chatId)
 
@@ -851,8 +851,9 @@ class ChatRepositoryImpl @Inject constructor(
             ?.firstOrNull { saved -> saved.uid == platform.uid }
             ?: return
         if (platform.model in current.effortUnsupportedModels) return
-        val changed = current.copy(effortUnsupportedModels = (current.effortUnsupportedModels + platform.model).distinct())
-        settingRepository.updatePlatformV2(changed)
+        settingRepository.updatePlatformV2(
+            current.copy(effortUnsupportedModels = (current.effortUnsupportedModels + platform.model).distinct())
+        )
     }
 }
 
