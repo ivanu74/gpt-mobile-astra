@@ -20,7 +20,7 @@ import kotlinx.serialization.json.JsonObject
 // Keep text live, but never expose a partial batch of calls to the agent.
 internal fun Flow<ResponsesStreamEvent>.validatedFunctionCalls(
     allowed: Set<String>,
-    failureMessage: (FunctionCallFailure) -> String = { it.message.orEmpty() }
+    failureMessage: suspend (FunctionCallFailure) -> String = { it.message.orEmpty() }
 ): Flow<ResponsesStreamEvent> = flow {
     val calls = sortedMapOf<Int, CallSlot>()
     val positions = mutableMapOf<String, Int>()
@@ -50,7 +50,7 @@ internal fun Flow<ResponsesStreamEvent>.validatedFunctionCalls(
 
             is FunctionCallArgumentsDoneEvent -> slot(event.outputIndex, event.itemId).finish(
                 event.arguments,
-                Snapshot("arguments.done", event.sequence, event.resumeAttempt, event.arguments.length)
+                Snapshot("arguments.done", event.sequence, event.resumeAttempt, event.arguments)
             )
 
             is OutputItemDoneEvent -> if (event.item.type == "function_call") {
@@ -58,7 +58,7 @@ internal fun Flow<ResponsesStreamEvent>.validatedFunctionCalls(
                 validate(event.item.status == null || event.item.status == "completed", "item_status", event.outputIndex)
                 call.identify(event.item)
                 event.item.arguments?.let {
-                    call.finish(it, Snapshot("item.done", event.sequence, event.resumeAttempt, it.length))
+                    call.finish(it, Snapshot("item.done", event.sequence, event.resumeAttempt, it))
                 }
             } else {
                 emit(event)
@@ -116,7 +116,14 @@ private fun validate(valid: Boolean, reason: String, index: Int? = null) {
     if (!valid) throw FunctionCallFailure("$reason index=$index")
 }
 
-private data class Snapshot(val source: String, val sequence: Int?, val attempt: Int, val chars: Int)
+// Count the argument JSON as received, not the whole SSE envelope. Do not retain the raw string.
+private class Snapshot(private val source: String, private val sequence: Int?, private val attempt: Int, raw: String) {
+    private val chars = raw.length
+    private val replacements = raw.count { it == '\uFFFD' }
+    private val bytes = raw.encodeToByteArray().size
+
+    override fun toString(): String = "$source sequence=$sequence attempt=$attempt chars=$chars bytes=$bytes U+FFFD=$replacements"
+}
 
 private class CallSlot(val id: String, private val index: Int) {
     private var name: String? = null
@@ -158,7 +165,7 @@ private class CallSlot(val id: String, private val index: Int) {
         // A completed response can corroborate a snapshot, never supply a missing one.
         item.arguments?.let {
             validate(arguments != null, "missing_snapshot", index)
-            finish(it, Snapshot("response.completed", event.sequence, event.resumeAttempt, it.length))
+            finish(it, Snapshot("response.completed", event.sequence, event.resumeAttempt, it))
         }
     }
 
