@@ -95,6 +95,8 @@ See [Agent tools, privacy, and security](docs/agent-tools.md) for details.
 
 These screenshots show the original GPT Mobile interface. Astra's controls may differ.
 
+![GPT Mobile chat and settings screens](./images/screenshots.webp)
+
 ## Contributing
 
 Pull requests are welcome. Please describe how to reproduce bugs and include the Android version, app build, and provider. Remove API keys, private messages, and sensitive file contents from logs and screenshots.
