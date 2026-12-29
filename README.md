@@ -71,7 +71,13 @@ Open **Settings → Tools → Agent limits** to adjust the limits for new runs. 
 
 If streamed function arguments disagree on the official OpenAI API, Astra stops before running any app-managed tools in that round, even with resumable replies enabled. **Before retrying a write, check the remote service.** Earlier rounds may have already made changes, and a manual retry starts a new run.
 
-Open **Settings → App → Tool call errors** to copy one diagnostic or clear the log. Astra keeps up to 10 recent OpenAI function validation failures on this device, outside Android backups. Entries contain the time, build, error code and technical details such as event type, argument size and replacement character count. They exclude messages, tool names, arguments, file contents and credentials. Astra does not upload the log.
+## Long chats and agent errors
+
+Automatic and manual compaction shorten the context sent to the model, not the conversation saved on your device. Before a run, Astra keeps the current request intact and budgets recent turns together with their tool results. If compaction occurs after a tool round, Astra includes the task in the checkpoint source rather than appending the original command as a new request. The fresh session receives a continuation instruction, the current attachments, operation statuses and any exchanges not covered by the checkpoint. This does not guarantee that a model will never request the same action again.
+
+Astra uses [OpenAI standalone compaction](https://developers.openai.com/api/docs/guides/compaction/) on eligible requests and keeps the complete returned window. When native compaction is unavailable or unusable, the same profile can summarize history in batches without tools or Web Search. Auxiliary requests can cost extra. Local token estimates are approximate. If compaction fails, the original chat and last valid checkpoint are kept.
+
+Open **Settings → App → Agent errors** to copy one diagnostic or clear the log. Astra keeps up to 10 recent OpenAI function validation and compaction errors together on this device, outside Android backups. Entries include time, build, error code and technical details such as argument sizes, replacement character counts, compaction mode, native outcome and token estimates. A recovered native failure means the text fallback succeeded. Entries exclude messages, tool names, arguments, file contents and credentials. Astra does not upload the log.
 
 ## Privacy
 

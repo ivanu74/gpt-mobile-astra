@@ -23,6 +23,7 @@ import dev.chungjungsoo.gptmobile.data.agent.tool.AgentToolResolver
 import dev.chungjungsoo.gptmobile.data.agent.tool.ResolvedAgentTool
 import dev.chungjungsoo.gptmobile.data.context.AnthropicNativeCompactor
 import dev.chungjungsoo.gptmobile.data.context.ApiErrorKind
+import dev.chungjungsoo.gptmobile.data.context.CompactProblem
 import dev.chungjungsoo.gptmobile.data.context.CompactionCoordinator
 import dev.chungjungsoo.gptmobile.data.context.CompactionOutcome
 import dev.chungjungsoo.gptmobile.data.context.CompactionResult
@@ -30,6 +31,8 @@ import dev.chungjungsoo.gptmobile.data.context.CompactionStatus
 import dev.chungjungsoo.gptmobile.data.context.CompactionStore
 import dev.chungjungsoo.gptmobile.data.context.ContextBuilder
 import dev.chungjungsoo.gptmobile.data.context.ConversationTurn
+import dev.chungjungsoo.gptmobile.data.context.GeneratedSummary
+import dev.chungjungsoo.gptmobile.data.context.LiveCompaction
 import dev.chungjungsoo.gptmobile.data.context.ModelCapacityCache
 import dev.chungjungsoo.gptmobile.data.context.ModelCapacityResolver
 import dev.chungjungsoo.gptmobile.data.context.ModelContextSettings
@@ -37,12 +40,14 @@ import dev.chungjungsoo.gptmobile.data.context.OpenAINativeCompactor
 import dev.chungjungsoo.gptmobile.data.context.PreparedContext
 import dev.chungjungsoo.gptmobile.data.context.ProviderContextPolicy
 import dev.chungjungsoo.gptmobile.data.context.RemoteContextWindowLookup
+import dev.chungjungsoo.gptmobile.data.context.SummaryFailure
 import dev.chungjungsoo.gptmobile.data.context.TextContextCompactor
 import dev.chungjungsoo.gptmobile.data.context.TokenEstimator
 import dev.chungjungsoo.gptmobile.data.context.ToolEvidence
 import dev.chungjungsoo.gptmobile.data.context.attributedTurnsForCompaction
 import dev.chungjungsoo.gptmobile.data.context.groupPersistedConversation
 import dev.chungjungsoo.gptmobile.data.context.outputReserveTokens
+import dev.chungjungsoo.gptmobile.data.context.tokenCount
 import dev.chungjungsoo.gptmobile.data.database.dao.AgentPersistenceDao
 import dev.chungjungsoo.gptmobile.data.database.dao.AgentRunDao
 import dev.chungjungsoo.gptmobile.data.database.dao.ChatPlatformModelV2Dao
@@ -120,7 +125,8 @@ class ChatRepositoryImpl @Inject constructor(
     private val localModelReplacementCoordinator: LocalModelReplacementCoordinator = LocalModelReplacementCoordinator(),
     modelCapacityCache: ModelCapacityCache = ModelCapacityCache(),
     webSearchStore: WebSearchStore? = null,
-    private val agentLimitStore: AgentLimitStore? = null
+    private val agentLimitStore: AgentLimitStore? = null,
+    toolErrorLog: ToolErrorLog? = null
 ) : ChatRepository {
     private val providerAttachmentEncoder = ProviderAttachmentEncoder(context)
     private val openAIResponsesAdapter = OpenAIResponsesAdapter(openAIAPI, providerAttachmentEncoder, webSearchStore)
@@ -195,12 +201,14 @@ class ChatRepositoryImpl @Inject constructor(
         store = compactionStore,
         contextBuilder = contextBuilder,
         capacityResolver = capacityResolver,
-        textCompactor = TextContextCompactor(::generateSamePlatformText),
+        textCompactor = TextContextCompactor.measured(::generateSamePlatformText),
         nativeCompactors = listOf(
             OpenAINativeCompactor(openAIAPI) { input -> encodeOpenAiCompactInput(input) },
             AnthropicNativeCompactor(anthropicAPI) { input -> encodeAnthropicCompactInput(input) }
         )
-    )
+    ).also { coordinator ->
+        if (toolErrorLog != null) coordinator.engine.reporter = toolErrorLog::recordCompaction
+    }
 
     override suspend fun completeChat(
         userMessages: List<MessageV2>,
@@ -244,12 +252,12 @@ class ChatRepositoryImpl @Inject constructor(
                 }
 
                 is CompactionOutcome.Failed -> {
-                    emit(ApiState.Error(outcome.message, ApiErrorKind.COMPACTION_FAILED, platform.uid, platform.model, platform.apiUrl))
+                    emit(ApiState.Error(compactionError(outcome.message), ApiErrorKind.COMPACTION_FAILED, platform.uid, platform.model, platform.apiUrl))
                     return@flow
                 }
 
                 is CompactionOutcome.InputTooLarge -> {
-                    emit(ApiState.Error(outcome.message, ApiErrorKind.INPUT_TOO_LARGE, platform.uid, platform.model, platform.apiUrl))
+                    emit(ApiState.Error(outcome.toResult().message, ApiErrorKind.INPUT_TOO_LARGE, platform.uid, platform.model, platform.apiUrl))
                     return@flow
                 }
 
@@ -286,14 +294,11 @@ class ChatRepositoryImpl @Inject constructor(
                     exchanges: List<AgentToolExchange>
                 ) = inner.streamRound(tools, exchanges)
             }
-            var activePrepared = prepared
-            val completedExchanges = mutableListOf<AgentToolExchange>()
+            val live = LiveCompaction(compactionCoordinator.engine, prepared) {
+                val history = contextBuilder.build(userMessages, assistantMessages, platform).dropLast(1)
+                attributedTurnsForCompaction(history, toolEvidence)
+            }
             val assistantProgress = StringBuilder()
-            var usageAdjustment = 0
-            var latestUsage: ProviderEvent.Usage? = null
-            var lastRequestEstimate = prepared.tokenBudget.estimatedInputTokens
-            var didCompactDuringRun = false
-            var compactedProgressLength = 0
             var runCompleted = false
             var producedProviderOutput = false
             var retryWithoutEffort = false
@@ -301,75 +306,14 @@ class ChatRepositoryImpl @Inject constructor(
             val runner = AgentRunner(
                 limits = agentLimitStore?.snapshot() ?: dev.chungjungsoo.gptmobile.data.agent.AgentRunLimits(),
                 afterCompleteExchange = { exchanges ->
-                    // The callback follows exactly one completed exchange. Keep the durable source
-                    // separately when the provider's working exchange list is replaced.
-                    completedExchanges += exchanges.last()
-                    val pendingEvidence = exchanges.toToolEvidence(runId)
-                    val exchangeTokens = TokenEstimator.estimateEvidence(pendingEvidence) +
-                        exchanges.sumOf { exchange -> exchange.calls.sumOf { TokenEstimator.estimateText(it.arguments.toString()) + 16 } }
-                    val nextEstimate = activePrepared.tokenBudget.estimatedInputTokens + exchangeTokens +
-                        TokenEstimator.estimateText(assistantProgress.substring(compactedProgressLength))
-                    val reserve = outputReserveTokens(requestPlatform, resolvedTools.isNotEmpty())
-                    val needsCompaction = nextEstimate + usageAdjustment.coerceAtLeast(0) + reserve >= activePrepared.tokenBudget.contextLimit
-                    if (!needsCompaction) {
-                        lastRequestEstimate = nextEstimate
-                        exchanges
-                    } else {
-                        val progressMessages = assistantMessages.toMutableList()
-                        while (progressMessages.size < userMessages.size) progressMessages += emptyList<MessageV2>()
-                        if (progressMessages.isNotEmpty()) {
-                            progressMessages[progressMessages.lastIndex] = listOf(
-                                MessageV2(
-                                    content = assistantProgress.toString().ifBlank {
-                                        "Completed tool actions are included below; continue the current request."
-                                    },
-                                    platformType = platform.uid,
-                                    currentRunId = runId
-                                )
-                            )
-                        }
-                        // Mid-run state is transient until the transcript is committed. Never save
-                        // a checkpoint covering actions that are not yet durable.
-                        when (
-                            val mid = compactionCoordinator.prepare(
-                                chatId = 0,
-                                userMessages = userMessages,
-                                assistantMessages = progressMessages,
-                                platform = requestPlatform,
-                                toolEvidence = toolEvidence + completedExchanges.toToolEvidence(runId),
-                                toolDefinitionTokens = toolDefinitionTokens,
-                                toolDefinitionNames = resolvedTools.map { it.tool.definition.name },
-                                force = true,
-                                protectCurrent = false,
-                                outputReserve = outputReserve,
-                                onCompactionState = { active -> emit(ApiState.Compaction(active)) }
-                            )
-                        ) {
-                            is CompactionOutcome.Compacted -> {
-                                activePrepared = mid.prepared
-                                mutableSession.inner = openPreparedSession(
-                                    activePrepared.turns,
-                                    requestPlatform,
-                                    resolvedTools.map { it.tool },
-                                    activePrepared,
-                                    onUnconfirmedCancellation
-                                )
-                                didCompactDuringRun = true
-                                usageAdjustment = 0
-                                latestUsage = null
-                                lastRequestEstimate = activePrepared.tokenBudget.estimatedInputTokens
-                                compactedProgressLength = assistantProgress.length
-                                completedExchanges.toList()
-                            }
-
-                            is CompactionOutcome.Failed -> throw ContextPreparationException(mid.message, ApiErrorKind.COMPACTION_FAILED)
-
-                            is CompactionOutcome.InputTooLarge -> throw ContextPreparationException(mid.message, ApiErrorKind.INPUT_TOO_LARGE)
-
-                            is CompactionOutcome.NeedsCapacity -> throw ContextPreparationException(contextWindowRequiredMessage(), ApiErrorKind.MODEL_CAPACITY_UNKNOWN)
-
-                            is CompactionOutcome.Ready -> throw ContextPreparationException("Context could not be reduced. Original transcript was kept.", ApiErrorKind.COMPACTION_FAILED)
-                        }
+                    live.afterExchange(exchanges, assistantProgress, requestPlatform, { emit(ApiState.Compaction(it)) }) { next ->
+                        mutableSession.inner = openPreparedSession(
+                            next.turns,
+                            requestPlatform,
+                            resolvedTools.map { it.tool },
+                            next,
+                            onUnconfirmedCancellation
+                        )
                     }
                 }
             )
@@ -388,14 +332,11 @@ class ChatRepositoryImpl @Inject constructor(
                             emit(ApiState.Success(providerEvent.text))
                         }
 
-                        is ProviderEvent.Usage -> {
-                            latestUsage = providerEvent
-                            usageAdjustment = providerEvent.inputTokens - lastRequestEstimate + providerEvent.outputTokens
-                        }
+                        is ProviderEvent.Usage -> live.usage = providerEvent
 
                         is ProviderEvent.Failed -> {
                             val canRetry = !producedProviderOutput &&
-                                completedExchanges.isEmpty() &&
+                                !live.hasExchanges &&
                                 !retryWithoutEffort &&
                                 requestThinkingEffort(platform) != null &&
                                 thinkingEffortParameterRejected(providerEvent.message)
@@ -430,6 +371,7 @@ class ChatRepositoryImpl @Inject constructor(
             }
             if (retryWithoutEffort) {
                 rememberEffortUnsupported(platform)
+                live.usage = null
                 emit(
                     ApiState.Notice(
                         contextString(
@@ -458,7 +400,7 @@ class ChatRepositoryImpl @Inject constructor(
                                 emit(ApiState.Success(providerEvent.text))
                             }
 
-                            is ProviderEvent.Usage -> latestUsage = providerEvent
+                            is ProviderEvent.Usage -> live.usage = providerEvent
 
                             is ProviderEvent.Failed -> emit(ApiState.Error(providerEvent.message))
 
@@ -485,8 +427,8 @@ class ChatRepositoryImpl @Inject constructor(
                 }
             }
             if (runCompleted) metrics.finish()?.let { emit(ApiState.Metrics(it)) }
-            val usage = latestUsage
-            if (runCompleted && !didCompactDuringRun && usage != null && userMessages.isNotEmpty()) {
+            val usage = live.usage
+            if (runCompleted && !live.compacted && usage != null && userMessages.isNotEmpty()) {
                 val completedMessages = assistantMessages.toMutableList()
                 while (completedMessages.size < userMessages.size) completedMessages += emptyList<MessageV2>()
                 completedMessages[completedMessages.lastIndex] = listOf(
@@ -499,7 +441,7 @@ class ChatRepositoryImpl @Inject constructor(
                     loadToolEvidence(completedMessages, platform),
                     resolvedTools.map { it.tool.definition.name },
                     prepared,
-                    usage.inputTokens + usage.outputTokens
+                    (usage.inputTokens.toLong() + usage.outputTokens).tokenCount()
                 )
             }
         } finally {
@@ -508,7 +450,11 @@ class ChatRepositoryImpl @Inject constructor(
             }
         }
     }.catch { error ->
-        emit(ApiState.Error(error.message ?: "Failed to complete chat", (error as? ContextPreparationException)?.kind ?: ApiErrorKind.GENERIC, platform.uid, platform.model, platform.apiUrl))
+        if (error is SummaryFailure) {
+            emit(ApiState.Error(compactionError(error.problem.name), ApiErrorKind.COMPACTION_FAILED, platform.uid, platform.model, platform.apiUrl))
+        } else {
+            emit(ApiState.Error(error.message ?: "Failed to complete chat", ApiErrorKind.GENERIC, platform.uid, platform.model, platform.apiUrl))
+        }
     }.onCompletion {
         emit(ApiState.Done)
     }
@@ -817,17 +763,10 @@ class ChatRepositoryImpl @Inject constructor(
         return compactionCoordinator.validateDraft(platform, message, toolDefinitionTokens, outputReserveTokens(platform, hasTools))?.toResult()
     }
 
-    private suspend fun generateSamePlatformText(platform: PlatformV2, systemPrompt: String, turns: List<ConversationTurn>): String {
-        val session = openPreparedSession(turns, platform.copy(systemPrompt = systemPrompt, resumableReplies = false), emptyList())
-        val text = StringBuilder()
-        session.streamRound(emptyList(), emptyList()).collect { event ->
-            when (event) {
-                is ProviderEvent.TextDelta -> text.append(event.text)
-                is ProviderEvent.Failed -> throw IllegalStateException(event.message)
-                else -> Unit
-            }
-        }
-        return text.toString()
+    private suspend fun generateSamePlatformText(platform: PlatformV2, systemPrompt: String, turns: List<ConversationTurn>): GeneratedSummary {
+        val summaryPlatform = platform.copy(systemPrompt = systemPrompt, resumableReplies = false)
+        val session = openPreparedSession(turns, summaryPlatform, emptyList())
+        return session.streamRound(emptyList(), emptyList()).collectSummary()
     }
 
     private fun estimateAssignedToolDefinitionTokens(resolvedTools: List<ResolvedAgentTool>): Int = resolvedTools.sumOf { tool ->
@@ -836,8 +775,8 @@ class ChatRepositoryImpl @Inject constructor(
             name = definition.name,
             description = definition.description,
             schemaJson = definition.inputSchema.toString()
-        )
-    }
+        ).toLong()
+    }.tokenCount()
 
     private fun compactTurnsWithEvidence(input: dev.chungjungsoo.gptmobile.data.context.CompactInput): List<ConversationTurn> = attributedTurnsForCompaction(input.turns, input.toolEvidence)
 
@@ -866,6 +805,8 @@ class ChatRepositoryImpl @Inject constructor(
         return when (platform.compatibleType) {
             ClientType.OPENAI -> if (preparedTurns.useCompatibleVision(platform)) {
                 openAICompatibleAdapter.openSession(preparedTurns, platform)
+            } else if (prepared == null && ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)) {
+                OpenAIResponsesAdapter(SummaryResponsesApi(openAIAPI), providerAttachmentEncoder).openSession(preparedTurns, platform)
             } else {
                 openAIResponsesAdapter.openSession(preparedTurns, platform, prepared, onUnconfirmedRemoteCancellation)
             }
@@ -880,22 +821,6 @@ class ChatRepositoryImpl @Inject constructor(
             ClientType.GOOGLE -> geminiAdapter.openSession(preparedTurns, platform)
 
             ClientType.LITERT_LM -> liteRtLmAdapter.openSession(preparedTurns, platform, tools)
-        }
-    }
-
-    private fun List<AgentToolExchange>.toToolEvidence(runId: String): List<ToolEvidence> = flatMap { exchange ->
-        exchange.results.map { result ->
-            val call = exchange.calls.firstOrNull { it.callId == result.callId }
-            ToolEvidence(
-                runId = runId,
-                toolName = call?.name ?: result.callId,
-                result = "Arguments: ${call?.arguments}\nOutcome: " + when (val content = result.content) {
-                    is ToolResultContent.Text -> content.text
-                    is ToolResultContent.Json -> content.value.toString()
-                    is ToolResultContent.ResourceLinks -> content.links.joinToString { link -> "${link.name.orEmpty()}: ${link.uri}" }
-                },
-                isError = result.isError
-            )
         }
     }
 
@@ -916,12 +841,19 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     private fun CompactionOutcome.toResult(): CompactionResult = when (this) {
-        is CompactionOutcome.Ready -> CompactionResult(CompactionStatus.UNCHANGED, "Context already within budget.", prepared)
-        is CompactionOutcome.Compacted -> CompactionResult(CompactionStatus.SUCCESS, "Conversation compacted.", prepared, checkpoint)
+        is CompactionOutcome.Ready -> CompactionResult(CompactionStatus.UNCHANGED, contextString(R.string.astra_compact_unchanged, "Nothing to compact."), prepared)
+        is CompactionOutcome.Compacted -> CompactionResult(CompactionStatus.SUCCESS, contextString(R.string.astra_compact_done, "Conversation compacted."), prepared, checkpoint)
         is CompactionOutcome.NeedsCapacity -> CompactionResult(CompactionStatus.NEEDS_CAPACITY, contextWindowRequiredMessage())
-        is CompactionOutcome.Failed -> CompactionResult(CompactionStatus.FAILED, message, checkpoint = preservedCheckpoint)
-        is CompactionOutcome.InputTooLarge -> CompactionResult(CompactionStatus.INPUT_TOO_LARGE, message)
+        is CompactionOutcome.Failed -> CompactionResult(CompactionStatus.FAILED, compactionError(message), checkpoint = preservedCheckpoint)
+        is CompactionOutcome.InputTooLarge -> CompactionResult(CompactionStatus.INPUT_TOO_LARGE, contextString(R.string.astra_compact_input, message))
     }
+
+    private fun compactionError(code: String): String = if (code == CompactProblem.CONTEXT_OVERFLOW.name) {
+        contextString(R.string.astra_compact_overflow, "The compacted context still exceeds the model window. Your original history was kept.")
+    } else {
+        contextString(R.string.astra_compact_failed, "Could not compact the conversation. Your original history was kept.")
+    }
+
     private fun contextString(resId: Int, fallback: String): String = runCatching { context.getString(resId) }.getOrDefault(fallback)
 
     private fun contextWindowRequiredMessage(): String = contextString(R.string.chat_context_window_required, "Enter this model’s context window before continuing.")
@@ -959,8 +891,6 @@ internal fun validateResponseInputPartsOrThrow(messageContent: String, partCount
         throw IllegalStateException("No encodable message content for messageId=$messageId")
     }
 }
-
-private class ContextPreparationException(message: String, val kind: ApiErrorKind) : IllegalStateException(message)
 
 private class ToolTraceSession(
     private val runId: String,

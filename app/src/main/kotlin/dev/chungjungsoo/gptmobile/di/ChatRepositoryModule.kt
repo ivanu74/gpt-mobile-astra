@@ -109,7 +109,8 @@ object ChatRepositoryModule {
             localModelReplacementCoordinator,
             modelCapacityCache,
             webSearchStore,
-            agentLimitStore
+            agentLimitStore,
+            toolErrorLog
         )
     )
 }

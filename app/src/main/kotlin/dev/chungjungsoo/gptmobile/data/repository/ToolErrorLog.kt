@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.chungjungsoo.gptmobile.BuildConfig
+import dev.chungjungsoo.gptmobile.data.context.CompactDiagnostic
 import java.io.File
 import java.time.Instant
 import javax.inject.Inject
@@ -36,10 +37,16 @@ class ToolErrorLog internal constructor(private val store: DataStore<Preferences
         emit(null)
     }
 
-    // Only validator-generated labels and counters, never a Throwable message or a tool trace.
-    internal suspend fun record(failure: FunctionCallFailure) {
+    internal suspend fun record(failure: FunctionCallFailure) = append("${failure.code} ${failure.diagnostic}")
+
+    internal suspend fun recordCompaction(diagnostic: CompactDiagnostic) {
+        diagnostic.line()?.let { append(it) }
+    }
+
+    // Only internal labels and counters, never a Throwable message or a tool trace.
+    private suspend fun append(details: String) {
         try {
-            val entry = "${Instant.now()} build=${BuildConfig.VERSION_CODE} ${failure.code} ${failure.diagnostic}"
+            val entry = "${Instant.now()} build=${BuildConfig.VERSION_CODE} $details"
             if (entry.length > 512 || entry.any(Char::isISOControl)) return
             withTimeoutOrNull(1000L) {
                 store.edit { prefs ->
@@ -49,7 +56,7 @@ class ToolErrorLog internal constructor(private val store: DataStore<Preferences
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            // Diagnostics must not replace the original validation failure.
+            // Diagnostics must not replace the original failure.
         }
     }
 

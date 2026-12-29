@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="astra_tool_errors">Tool call errors</string>
-    <string name="astra_tool_errors_summary">Last 10 OpenAI tool validation errors on this device. No argument contents.</string>
+    <string name="astra_tool_errors">Agent errors</string>
+    <string name="astra_tool_errors_summary">Last 10 function validation and context compaction errors on this device. No message or tool contents.</string>
     <string name="astra_tool_errors_empty">No recorded errors.</string>
     <string name="astra_tool_errors_failed">Could not read, copy or clear the log.</string>
     <string name="astra_tool_errors_copy">Copy details</string>
     <string name="astra_tool_errors_clear">Clear log</string>
     <string name="astra_tool_errors_close">Close</string>
+    <string name="astra_compact_done">Conversation compacted.</string>
+    <string name="astra_compact_unchanged">Nothing to compact.</string>
+    <string name="astra_compact_failed">Could not compact the conversation. Your original history was kept.</string>
+    <string name="astra_compact_overflow">The compacted context still exceeds the model window. Your original history was kept.</string>
+    <string name="astra_compact_input">The current message is too large for this model. Your draft was kept.</string>
 </resources>

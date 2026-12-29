@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="astra_tool_errors">Ошибки вызовов</string>
-    <string name="astra_tool_errors_summary">Последние 10 ошибок проверки вызовов OpenAI на устройстве. Без содержимого аргументов.</string>
+    <string name="astra_tool_errors">Ошибки агента</string>
+    <string name="astra_tool_errors_summary">Последние 10 ошибок проверки вызовов функций и сжатия истории на устройстве. Без содержимого сообщений и вызовов.</string>
     <string name="astra_tool_errors_empty">Нет записанных ошибок.</string>
     <string name="astra_tool_errors_failed">Не удалось прочитать, скопировать или очистить журнал.</string>
     <string name="astra_tool_errors_copy">Скопировать сведения</string>
     <string name="astra_tool_errors_clear">Очистить журнал</string>
     <string name="astra_tool_errors_close">Закрыть</string>
+    <string name="astra_compact_done">История сжата.</string>
+    <string name="astra_compact_unchanged">Нет данных для сжатия.</string>
+    <string name="astra_compact_failed">Не удалось сжать историю. Исходная переписка сохранена.</string>
+    <string name="astra_compact_overflow">Даже после сжатия история не помещается в контекстное окно модели. Исходная переписка сохранена.</string>
+    <string name="astra_compact_input">Текущее сообщение слишком велико для этой модели. Черновик сохранён.</string>
 </resources>
