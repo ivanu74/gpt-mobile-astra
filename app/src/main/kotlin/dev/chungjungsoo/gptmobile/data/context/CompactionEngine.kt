@@ -198,6 +198,7 @@ internal class CompactionEngine(
             chunks += ConversationTurn(MessageV2(content = content.substring(start, end), platformType = null), null, false)
             start = end
         }
+        if (attachments.isNotEmpty()) chunks += attachmentTurn
         return chunks
     }
 
