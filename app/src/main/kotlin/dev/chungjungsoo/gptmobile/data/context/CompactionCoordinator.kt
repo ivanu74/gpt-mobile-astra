@@ -74,7 +74,8 @@ class CompactionCoordinator(
             toolDefinitionNames
         )
         val previous = existing?.takeIf {
-            it.endpointModelKey == endpointKey && it.coveredTurnCount in 0..eligible.size &&
+            it.endpointModelKey == endpointKey &&
+                it.coveredTurnCount in 0..eligible.size &&
                 it.sourcePrefixFingerprint == fingerprint(eligible.take(it.coveredTurnCount))
         }?.let(::decodeCheckpoint)
         val preserved = existing?.takeIf { previous != null }
@@ -85,7 +86,8 @@ class CompactionCoordinator(
         val restored = priorSummary + attributedTurnsForCompaction(remaining, uncovered)
         val rawEstimate = fixed + TokenEstimator.estimateTurns(restored) + TokenEstimator.estimateText(previous?.nativeItemsJson)
         val baseline = usageBaselines[chatId to platform.uid]?.takeIf {
-            it.turnCount <= eligible.size && it.coveredTurnCount == covered &&
+            it.turnCount <= eligible.size &&
+                it.coveredTurnCount == covered &&
                 (preserved == null || it.checkpointFingerprint == preserved.sourcePrefixFingerprint) &&
                 it.sourceFingerprint == CompactionKeys.sourceFingerprint(eligible.take(it.turnCount), platform, toolEvidence, toolDefinitionNames)
         }
