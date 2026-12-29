@@ -71,9 +71,13 @@ Open **Settings → Tools → Agent limits** to adjust the limits for new runs. 
 
 If streamed function arguments disagree on the official OpenAI API, Astra stops before running any app-managed tools in that round, even with resumable replies enabled. **Before retrying a write, check the remote service.** Earlier rounds may have already made changes, and a manual retry starts a new run.
 
+During one reply, Astra blocks repeated MCP call IDs on official OpenAI and checks for duplicate operations even after compaction. Known reads can refresh with a new ID. Unknown MCP tools are treated as possible writes, so an intentional identical call may also be blocked. A blocked call does not tell you whether the earlier request succeeded. Different arguments, other tools or a new run can still cause the same remote change.
+
 ## Long chats and agent errors
 
 Automatic and manual compaction shorten the context sent to the model, not the conversation saved on your device. Before a run, Astra keeps the current request intact and budgets recent turns together with their tool results. If compaction occurs after a tool round, Astra includes the task in the checkpoint source rather than appending the original command as a new request. The fresh session receives a continuation instruction, the current attachments, operation statuses and any exchanges not covered by the checkpoint. This does not guarantee that a model will never request the same action again.
+
+For later replies, Astra derives a short record from saved tool traces for the selected profile and answer revisions. It can include tool names, operation IDs, repository and file names, revisions, pull request numbers and check results, not full historical arguments, source files or logs. The record uses at most 4,096 estimated tokens and less on small models. Unconfirmed changes take priority. Check the local trace and verify the remote state when details are missing. Live tool results and code included in chat messages are separate from this limit.
 
 Astra uses [OpenAI standalone compaction](https://developers.openai.com/api/docs/guides/compaction/) on eligible requests and keeps the complete returned window. When native compaction is unavailable or unusable, the same profile can summarize history in batches without tools or Web Search. Auxiliary requests can cost extra. Local token estimates are approximate. If compaction fails, the original chat and last valid checkpoint are kept.
 
@@ -90,8 +94,6 @@ See [Agent tools, privacy, and security](docs/agent-tools.md) for details.
 ## Screenshots
 
 These screenshots show the original GPT Mobile interface. Astra's controls may differ.
-
-![GPT Mobile chat and settings screens](./images/screenshots.webp)
 
 ## Contributing
 
