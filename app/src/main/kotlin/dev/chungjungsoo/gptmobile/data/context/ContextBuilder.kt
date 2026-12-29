@@ -4,6 +4,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.ACTIVE_REVISION_LATEST
 import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.effectiveContent
+import dev.chungjungsoo.gptmobile.data.database.entity.effectiveRunId
 import dev.chungjungsoo.gptmobile.util.isAssistantErrorMessage
 import dev.chungjungsoo.gptmobile.util.stripAssistantErrorNote
 import javax.inject.Inject
@@ -59,6 +60,7 @@ class ContextBuilder @Inject constructor() {
         } else {
             message.copy(
                 content = sanitizedContent,
+                currentRunId = message.effectiveRunId(),
                 activeRevisionIndex = ACTIVE_REVISION_LATEST
             )
         }
