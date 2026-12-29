@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_tool_errors">Tool call errors</string>
+    <string name="astra_tool_errors_summary">Last 10 OpenAI tool validation errors on this device. No argument contents.</string>
+    <string name="astra_tool_errors_empty">No recorded errors.</string>
+    <string name="astra_tool_errors_failed">Could not read, copy or clear the log.</string>
+    <string name="astra_tool_errors_copy">Copy details</string>
+    <string name="astra_tool_errors_clear">Clear log</string>
+    <string name="astra_tool_errors_close">Close</string>
+</resources>

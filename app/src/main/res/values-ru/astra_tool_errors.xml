@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_tool_errors">Ошибки вызовов</string>
+    <string name="astra_tool_errors_summary">Последние 10 ошибок проверки вызовов OpenAI на устройстве. Без содержимого аргументов.</string>
+    <string name="astra_tool_errors_empty">Нет записанных ошибок.</string>
+    <string name="astra_tool_errors_failed">Не удалось прочитать, скопировать или очистить журнал.</string>
+    <string name="astra_tool_errors_copy">Скопировать сведения</string>
+    <string name="astra_tool_errors_clear">Очистить журнал</string>
+    <string name="astra_tool_errors_close">Закрыть</string>
+</resources>

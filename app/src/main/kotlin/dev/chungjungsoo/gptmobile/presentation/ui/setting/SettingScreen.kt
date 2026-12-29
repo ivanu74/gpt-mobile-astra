@@ -155,6 +155,7 @@ fun SettingScreen(
                 )
             }
             SettingsSection(title = stringResource(R.string.settings_app)) {
+                ToolErrorSetting()
                 AboutPageItem(onItemClick = onNavigateToAboutPage)
             }
 
