@@ -10,11 +10,11 @@
 | Astra.4 | Native OpenAI Web Search, citations, usage statistics and agent limits | Merged; device validation in progress |
 | Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; initial device checks passed, conflict reported |
 | Astra.4.2 | Resumable stream recovery and function call validation errors | Merged; device validation pending |
-| Astra.5 | Android sharing, About screen, voice messages and audio files | In progress; device validation pending |
+| Astra.4.3 | Ktor UTF-8 streaming fix and local validation diagnostics | Merged; device validation pending |
+| Astra.4.4 | Compaction reliability and bounded historical MCP evidence | In progress; device validation pending |
+| Astra.5 | Android sharing, About screen, voice messages and audio files | About merged; sharing in progress; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
-
-**Astra.4.3 diagnostics (in review).** Keep only the last 10 OpenAI function validation failures locally, without payloads or credentials. On a device, verify that a synthetic conflict shows the snapshot sizes and U+FFFD counts, that successful calls add nothing, and that copying one entry and clearing the log work in English and Russian. A replacement character does not by itself prove a decoding error.
 
 ## Completed features
 
@@ -27,25 +27,28 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9): Offer opt-in OpenAI Web Search with progress, clickable citations and saved sources alongside external search and MCP tools.
 - [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned service tier and context size, deduplicate hosted searches and distinguish unknown costs from zero.
 - [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
-
 - [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
+- [PR #14](https://github.com/ivanu74/gpt-mobile-astra/pull/14): Separate stream recovery from collector failures and reject conflicting arguments before executing any calls in the round.
+- [PR #15](https://github.com/ivanu74/gpt-mobile-astra/pull/15): Show the installed Astra version and build, app description, project links and licenses.
+- [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
+- [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten OpenAI function validation errors in a private on-device log.
 
 ## Upcoming features and acceptance criteria
 
-### Astra.4.2
+### Pending device checks for Astra.4.2 and Astra.4.3
 
-- Resume interrupted transport only when safe. Do not reconnect after a collector failure or cancellation.
-- Reject the entire round on conflicting arguments, including disagreements with optional final response metadata. Do not substitute the last snapshot. Report the failure in English or Russian without exposing arguments.
-- Verify on device with read-only GitHub MCP requests, resumable replies off and on, including cancellation and a network interruption. Synthetic conflicts and large file payloads use local test fixtures, not real writes. The cause of the original snapshot disagreement is not known.
+- Verify read-only GitHub MCP requests with resumable replies off and on, including cancellation and a network interruption. Use local fixtures for conflicts, split code points and large file calls. The cause of the original Cyrillic snapshot mismatch is not confirmed.
+- Verify that a synthetic conflict shows snapshot sizes and U+FFFD counts, that successful calls add nothing, and that copying one entry and clearing the log work in English and Russian. A replacement character does not by itself prove a decoding error.
 
-### Astra.4.3 — UTF-8 streaming
+### Astra.4.4
 
-- Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679). Preserve UTF-8 across buffer boundaries without relaxing argument validation. The reported size is not a fixed limit.
-- Check split code points and large synthetic file calls with resumable replies off and on. Device validation of the reported Cyrillic mismatch is pending.
+- **Compaction reliability (in review).** Budget the retained turns with their outcomes, use provider usage when available and tighten oversized summary retries. Preserve the complete standalone OpenAI window. Keep in-run checkpoints transient, avoid replay of covered exchanges and share the ten-entry log without payloads.
+- **Historical MCP evidence (next PR).** Reduce repeated source files, write arguments and CI output without deleting local traces. Preserve confirmed and uncertain operation outcomes separately and prevent known duplicate writes. Use synthetic tools for all write tests.
+- **Device validation pending.** Try manual and automatic compaction in a long Russian development chat, continue after two compactions, reopen the chat and check the original messages, selected revisions and attachments. Test cancellation, failures, fallback diagnostics and both locales. Verify an additional provider and a local model if available.
 
 ### Astra.5
 
-- **About.** Show the installed Astra version and build, keep the app description in English, and link to Astra source, installation instructions and licenses. Verify copying the version, opening links and viewing third-party notices on a device.
+- **About (merged).** Verify copying the version, opening links and viewing third-party notices on a device.
 - **Android Share.** Accept shared text and files in an editable draft. Validate access, format and size before sending. Never send automatically.
 - **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
 
