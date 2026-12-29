@@ -270,14 +270,12 @@ class OpenAIAPIImpl @Inject constructor(
             setBody(NetworkClient.openAIJson.encodeToString(request))
             config.token?.let { bearerAuth(it) }
         }.execute { response ->
+            if (!response.status.isSuccess()) throw CompactResponseFailure(response.status.value)
             val responseBody = response.body<String>()
-            if (!response.status.isSuccess()) {
-                throw IllegalStateException(openAiFailureMessage(response.status.value, responseBody))
-            }
             try {
                 NetworkClient.openAIJson.decodeFromString<CompactResponsesResult>(responseBody)
             } catch (_: SerializationException) {
-                throw IllegalStateException("HTTP ${response.status.value}: $responseBody")
+                throw CompactResponseFailure(response.status.value, invalidBody = true)
             }
         }
     }
@@ -288,6 +286,8 @@ class OpenAIAPIImpl @Inject constructor(
         "HTTP $statusCode: $errorBody"
     }
 }
+
+internal class CompactResponseFailure(val status: Int, val invalidBody: Boolean = false) : IllegalStateException("Compact HTTP $status")
 
 @Serializable
 internal data class OpenAIErrorResponse(

@@ -93,10 +93,8 @@ internal class CompactionEngine(
                     if (diagnostic.native == NativeState.SUCCESS) return output
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: InvalidNativeWindow) {
-                    diagnostic.native = NativeState.INVALID
-                } catch (_: Exception) {
-                    diagnostic.native = NativeState.FAILED
+                } catch (failure: Exception) {
+                    diagnostic.nativeFailure(failure)
                 }
             } else {
                 diagnostic.native = NativeState.TOO_LARGE
@@ -125,8 +123,7 @@ internal class CompactionEngine(
                 used += cost
             }
             if (start == index) throw SummaryFailure(CompactProblem.CONTEXT_OVERFLOW)
-            val final = index == chunks.size
-            val room = if (final) minOf(available, summaryLimit.toLong()) else summaryLimit.toLong()
+            val room = if (index == chunks.size) minOf(available, summaryLimit.toLong()) else summaryLimit.toLong()
             val hardLimit = (room - TokenEstimator.estimateTurn(summaryTurn("")) - 1).tokenCount()
             if (hardLimit == 0) throw SummaryFailure(CompactProblem.CONTEXT_OVERFLOW)
             val cap = minOf(target, hardLimit)
@@ -157,7 +154,7 @@ internal class CompactionEngine(
             } catch (error: SummaryFailure) {
                 diagnostic.estimated = error.estimate
                 diagnostic.output = error.reported
-                if (attempt + 1 >= CompactionCoordinator.MAX_TEXT_ATTEMPTS) throw error
+                if (error.problem == CompactProblem.SUMMARY_FAILED || attempt + 1 >= CompactionCoordinator.MAX_TEXT_ATTEMPTS) throw error
                 // A truncated answer needs room to finish. Tighten only the prompt in that case.
                 if (error.problem == CompactProblem.SUMMARY_OVER_BUDGET) target = maxOf(1, target * 2 / 3)
             }
@@ -201,7 +198,6 @@ internal class CompactionEngine(
             chunks += ConversationTurn(MessageV2(content = content.substring(start, end), platformType = null), null, false)
             start = end
         }
-        if (attachments.isNotEmpty()) chunks += attachmentTurn
         return chunks
     }
 

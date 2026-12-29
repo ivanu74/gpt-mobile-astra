@@ -1,5 +1,10 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.network.CompactResponseFailure
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import java.io.IOException
+import java.net.SocketTimeoutException
+
 internal enum class CompactProblem {
     NATIVE_FAILED,
     NATIVE_INVALID,
@@ -11,7 +16,7 @@ internal enum class CompactProblem {
     CHECKPOINT_FAILED
 }
 
-internal enum class NativeState { UNAVAILABLE, TOO_LARGE, FAILED, INVALID, NO_SPACE, SUCCESS }
+internal enum class NativeState { UNAVAILABLE, TOO_LARGE, FAILED, INVALID, NO_SPACE, SUCCESS, TIMEOUT, NETWORK, HTTP }
 
 internal enum class CompactMode { AUTO, MANUAL, MID_RUN }
 
@@ -32,14 +37,30 @@ internal data class CompactDiagnostic(
     var target: Int = 0,
     var estimated: Int = 0,
     var output: Int? = null,
-    var problem: CompactProblem? = null
+    var problem: CompactProblem? = null,
+    var httpStatus: Int? = null
 ) {
+    fun nativeFailure(failure: Exception) {
+        native = when (failure) {
+            is CompactResponseFailure -> {
+                httpStatus = failure.status.takeIf { it in 100..599 }
+                if (failure.invalidBody) NativeState.INVALID else NativeState.HTTP
+            }
+
+            is InvalidNativeWindow -> NativeState.INVALID
+            is HttpRequestTimeoutException, is SocketTimeoutException -> NativeState.TIMEOUT
+            is IOException -> NativeState.NETWORK
+            else -> NativeState.FAILED
+        }
+    }
+
     fun line(): String? {
         val code = problem ?: when (native) {
-            NativeState.FAILED -> CompactProblem.NATIVE_FAILED
+            NativeState.FAILED, NativeState.NETWORK, NativeState.TIMEOUT, NativeState.HTTP -> CompactProblem.NATIVE_FAILED
             NativeState.INVALID, NativeState.NO_SPACE -> CompactProblem.NATIVE_INVALID
             else -> return null
         }
-        return "COMPACTION_$code mode=$mode native=$native recovered=${problem == null} attempt=$attempt target=$target estimated=$estimated output=${output ?: "unknown"} limit=$limit"
+        val status = httpStatus?.let { " http=$it" }.orEmpty()
+        return "COMPACTION_$code mode=$mode native=$native recovered=${problem == null}$status attempt=$attempt target=$target estimated=$estimated output=${output ?: "unknown"} limit=$limit"
     }
 }
