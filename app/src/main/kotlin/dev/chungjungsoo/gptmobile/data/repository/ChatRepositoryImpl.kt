@@ -627,7 +627,7 @@ class ChatRepositoryImpl @Inject constructor(
                     title = chatRoom.title,
                     enabledPlatform = enabledPlatformUids,
                     createdAt = chatRoom.createdAt,
-                    updatedAt = chatRoom.updatedAt
+                    updatedAt = chatRoom.createdAt
                 )
             )
 
