@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_mcp_replay_blocked">Astra заблокировала повторный вызов инструмента в этом запуске. Перед повтором проверьте состояние на сервере: предыдущая операция могла завершиться успешно.</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_mcp_replay_blocked">Astra blocked a duplicate tool call in this run. Check the remote state before retrying. The earlier operation may have succeeded.</string>
+</resources>
