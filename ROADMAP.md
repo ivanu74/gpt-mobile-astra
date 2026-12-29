@@ -14,6 +14,8 @@
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
+**Astra.4.3 diagnostics (in review).** Keep only the last 10 OpenAI function validation failures locally, without payloads or credentials. On a device, verify that a synthetic conflict shows the snapshot sizes and U+FFFD counts, that successful calls add nothing, and that copying one entry and clearing the log work in English and Russian. A replacement character does not by itself prove a decoding error.
+
 ## Completed features
 
 - [PR #2](https://github.com/ivanu74/gpt-mobile-astra/pull/2): Give Astra its own Android application ID so it can coexist with GPT Mobile.

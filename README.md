@@ -69,6 +69,8 @@ Open **Settings → Tools → Agent limits** to adjust the limits for new runs. 
 
 If streamed function arguments disagree on the official OpenAI API, Astra stops before running any app-managed tools in that round, even with resumable replies enabled. **Before retrying a write, check the remote service.** Earlier rounds may have already made changes, and a manual retry starts a new run.
 
+Open **Settings → App → Tool call errors** to copy one diagnostic or clear the log. Astra keeps up to 10 recent OpenAI function validation failures on this device, outside Android backups. Entries contain the time, build, error code and technical details such as event type, argument size and replacement character count. They exclude messages, tool names, arguments, file contents and credentials. Astra does not upload the log.
+
 ## Privacy
 
 Astra stores chat history locally. Hosted chats send messages and relevant attachments to the providers you select. Assigned tools may receive data needed to perform their tasks. Credentials are encrypted using Android Keystore and excluded from backup and export.

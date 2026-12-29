@@ -4,7 +4,9 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.FunctionCallArgumentsDoneEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.OutputItem
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.OutputItemDoneEvent
+import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseCompletedEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseErrorEvent
+import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseObject
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +16,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.single
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,8 +31,8 @@ class ToolErrorLogTest {
 
     @Test
     fun conflictRecordsOnlyMetadataAndSurvivesReopening() = runBlocking {
-        val original = """{"private_field":"секрет😀"}"""
-        val changed = original.replace("с", "\uFFFD\uFFFD")
+        val original = """{"private_field":"${"секрет界😀".repeat(1500)}"}"""
+        val changed = original.replaceFirst("с", "\uFFFD\uFFFD")
         val first = FunctionCallArgumentsDoneEvent("private_id", 0, original, 3)
         val item = OutputItem("function_call", first.itemId, "private_call", "private_tool", changed)
         val second = OutputItemDoneEvent(0, item, 4).apply { resumeAttempt = 1 }
@@ -51,6 +54,22 @@ class ToolErrorLogTest {
             assertFalse(entry.contains("private"))
             assertFalse(entry.contains("екрет"))
             assertFalse(entry.contains("😀"))
+        }
+    }
+
+    @Test
+    fun matchingSnapshotsWithLiteralReplacementCharactersDoNotCreateEntries() = runBlocking {
+        val raw = """{"text":"Привет\uFFFD"}""".replace("\\uFFFD", "\uFFFD")
+        val item = OutputItem("function_call", "fc", "call", "read", raw)
+        val done = FunctionCallArgumentsDoneEvent(item.id, 0, raw)
+        val end = ResponseCompletedEvent(ResponseObject("resp"))
+        withLog { log ->
+            val events = flowOf(done, OutputItemDoneEvent(0, item), end).validatedFunctionCalls(setOf("read")) {
+                log.record(it)
+                "localized"
+            }.toList()
+            assertTrue(events.last() is ResponseCompletedEvent)
+            assertTrue(checkNotNull(log.entries.first()).isEmpty())
         }
     }
 
