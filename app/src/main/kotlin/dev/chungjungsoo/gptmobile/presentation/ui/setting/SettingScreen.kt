@@ -192,7 +192,8 @@ private fun SettingTopBar(
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.go_back))
             }
-        }
+        },
+        scrollBehavior = scrollBehavior
     )
 }
 
