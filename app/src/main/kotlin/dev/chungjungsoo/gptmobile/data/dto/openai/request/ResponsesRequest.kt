@@ -164,7 +164,7 @@ object ResponseInputItemSerializer : KSerializer<ResponseInputItem> {
     override fun deserialize(decoder: Decoder): ResponseInputItem {
         val jsonDecoder = decoder as JsonDecoder
         val element = jsonDecoder.decodeJsonElement().jsonObject
-        return when {
+        val typed = when {
             element["type"]?.jsonPrimitive?.content == "function_call" ->
                 jsonDecoder.json.decodeFromJsonElement(ResponseFunctionCallInput.serializer(), element)
 
@@ -174,8 +174,11 @@ object ResponseInputItemSerializer : KSerializer<ResponseInputItem> {
             element.containsKey("role") ->
                 jsonDecoder.json.decodeFromJsonElement(ResponseInputMessage.serializer(), element)
 
-            else -> OpaqueResponseInput(element)
+            else -> return OpaqueResponseInput(element)
         }
+        // Retained messages and calls from /responses/compact can include additional fields,
+        // including nested annotations. Only use a typed item if it round-trips losslessly.
+        return if (jsonDecoder.json.encodeToJsonElement(this, typed) == element) typed else OpaqueResponseInput(element)
     }
 }
 

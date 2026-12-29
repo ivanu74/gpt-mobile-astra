@@ -17,8 +17,8 @@ class OpenAINativeCompactor(
         ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)
 
     override suspend fun compact(input: CompactInput): CompactOutput {
-        val existing = input.existingNativeJson?.let { json ->
-            runCatching { Json.parseToJsonElement(json) as? JsonArray }.getOrNull()
+        val existing = input.existingNativeJson?.let { raw ->
+            Json.parseToJsonElement(raw) as? JsonArray ?: throw InvalidNativeWindow()
         }
         val encoded = JsonArray(existing?.toList().orEmpty() + encodeInput(input.copy(existingNativeJson = null)))
         val result = api.compactResponses(
@@ -30,9 +30,7 @@ class OpenAINativeCompactor(
             input.platform.timeout,
             ProviderRequestConfig(input.platform.apiUrl, input.platform.token)
         )
-        if (result.output.isEmpty()) {
-            throw IllegalStateException("OpenAI compact returned an empty window")
-        }
+        if (result.output.isEmpty()) throw InvalidNativeWindow()
         return CompactOutput(
             representation = CompactionRepresentation.NATIVE_OPENAI,
             nativeItemsJson = result.output.toString(),
