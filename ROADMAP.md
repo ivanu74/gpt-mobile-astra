@@ -36,6 +36,11 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - Reject the entire round on conflicting arguments, including disagreements with optional final response metadata. Do not substitute the last snapshot. Report the failure in English or Russian without exposing arguments.
 - Verify on device with read-only GitHub MCP requests, resumable replies off and on, including cancellation and a network interruption. Synthetic conflicts and large file payloads use local test fixtures, not real writes. The cause of the original snapshot disagreement is not known.
 
+### Astra.4.3 — UTF-8 streaming
+
+- Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679). Preserve UTF-8 across buffer boundaries without relaxing argument validation. The reported size is not a fixed limit.
+- Check split code points and large synthetic file calls with resumable replies off and on. Device validation of the reported Cyrillic mismatch is pending.
+
 ### Astra.5
 
 - **About.** Show the installed Astra version and build, keep the app description in English, and link to Astra source, installation instructions and licenses. Verify copying the version, opening links and viewing third-party notices on a device.
