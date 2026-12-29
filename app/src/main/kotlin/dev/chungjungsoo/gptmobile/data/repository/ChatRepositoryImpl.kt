@@ -180,6 +180,10 @@ class ChatRepositoryImpl @Inject constructor(
             R.string.local_platform_incompatible_legacy_model,
             LiteRtLmAdapter.DEFAULT_INCOMPATIBLE_LEGACY_MODEL
         ),
+        modelReplacementRequiredError = contextString(
+            R.string.local_platform_model_replacement_required,
+            LiteRtLmAdapter.DEFAULT_MODEL_REPLACEMENT_REQUIRED
+        ),
         loadImageBytes = { attachment ->
             val filePath = attachment.preparedFilePath.ifBlank { attachment.localFilePath }
             FileUtils.readImageBytesForLocalInference(context, filePath)
@@ -506,13 +510,16 @@ class ChatRepositoryImpl @Inject constructor(
         val titleMatches = chatRoomV2Dao.searchChatRoomsByTitle(query)
 
         // Search by message content and get chat IDs
-        val messageMatches = messageV2Dao.searchMessagesByContent(query)
+        val messageMatchChatIds = messageV2Dao.searchMessagesByContent(query)
 
-        // Get all chat rooms and filter by matching chat IDs
+        // Get all chat rooms and filter by message match IDs
         val allChatRooms = chatRoomV2Dao.getChatRooms()
-        val contentMatches = allChatRooms.filter { it.id in messageMatches }
+        val messageMatches = allChatRooms.filter { it.id in messageMatchChatIds }
 
-        return (titleMatches + contentMatches).distinctBy { it.id }.sortedByDescending { it.updatedAt }
+        // Combine results and remove duplicates, maintaining order by updatedAt
+        return (titleMatches + messageMatches)
+            .distinctBy { it.id }
+            .sortedByDescending { it.updatedAt }
     }
 
     override suspend fun fetchMessages(chatId: Int): List<Message> = messageDao.loadMessages(chatId)
@@ -584,29 +591,26 @@ class ChatRepositoryImpl @Inject constructor(
         chatRoomV2Dao.deleteChatRooms(*leftOverChatRoomV2s.toTypedArray())
 
         val chatList = fetchChatList()
-        chatList.forEach { chatRoom ->
-            val savedChatRoomV2 = ChatRoomV2(
-                title = chatRoom.title,
-                enabledPlatform = emptyList(),
-                createdAt = chatRoom.createdAt,
-                updatedAt = chatRoom.updatedAt
-            )
-            val chatId = chatRoomV2Dao.addChatRoom(savedChatRoomV2)
-            val messageList = fetchMessages(chatRoom.id)
-            val platforms = settingRepository.fetchPlatformV2s()
-            val apiTypeMap = platforms.associate { platform ->
-                when (platform.name) {
-                    "OpenAI" -> ApiType.OPENAI
-                    "Anthropic" -> ApiType.ANTHROPIC
-                    "Google" -> ApiType.GOOGLE
-                    "Groq" -> ApiType.GROQ
-                    "Ollama" -> ApiType.OLLAMA
-                    else -> null
-                } to platform.uid
+        val platforms = settingRepository.fetchPlatformV2s()
+        val apiTypeMap = mutableMapOf<ApiType, String>()
+        val modelByPlatformUid = mutableMapOf<String, String>()
+
+        platforms.forEach { platform ->
+            modelByPlatformUid[platform.uid] = platform.model
+            when (platform.name) {
+                "OpenAI" -> apiTypeMap[ApiType.OPENAI] = platform.uid
+                "Anthropic" -> apiTypeMap[ApiType.ANTHROPIC] = platform.uid
+                "Google" -> apiTypeMap[ApiType.GOOGLE] = platform.uid
+                "Groq" -> apiTypeMap[ApiType.GROQ] = platform.uid
+                "Ollama" -> apiTypeMap[ApiType.OLLAMA] = platform.uid
             }
-            val messageListV2 = messageList.map { m ->
+        }
+
+        chatList.forEach { chatRoom ->
+            val messages = messageDao.loadMessages(chatRoom.id).map { m ->
                 MessageV2(
-                    chatId = chatId.toInt(),
+                    id = m.id,
+                    chatId = m.chatId,
                     content = m.content,
                     attachments = listOf(),
                     revisions = listOf(),
@@ -615,16 +619,38 @@ class ChatRepositoryImpl @Inject constructor(
                     createdAt = m.createdAt
                 )
             }
-            val enabledPlatformUids = chatRoom.enabledPlatform.mapNotNull { apiTypeMap[it] }.distinct()
-            chatRoomV2Dao.editChatRoom(savedChatRoomV2.copy(id = chatId.toInt(), enabledPlatform = enabledPlatformUids))
-            messageV2Dao.addMessages(*messageListV2.toTypedArray())
+
+            val enabledPlatformUids = chatRoom.enabledPlatform.mapNotNull { apiTypeMap[it] }.filter { it.isNotBlank() }
+            chatRoomV2Dao.addChatRoom(
+                ChatRoomV2(
+                    id = chatRoom.id,
+                    title = chatRoom.title,
+                    enabledPlatform = enabledPlatformUids,
+                    createdAt = chatRoom.createdAt,
+                    updatedAt = chatRoom.updatedAt
+                )
+            )
+
+            val modelRows = enabledPlatformUids.map { platformUid ->
+                ChatPlatformModelV2(
+                    chatId = chatRoom.id,
+                    platformUid = platformUid,
+                    model = modelByPlatformUid[platformUid] ?: ""
+                )
+            }
+
+            if (modelRows.isNotEmpty()) {
+                chatPlatformModelV2Dao.upsertAll(*modelRows.toTypedArray())
+            }
+
+            messageV2Dao.addMessages(*messages.toTypedArray())
         }
     }
 
     override fun generateDefaultChatTitle(messages: List<MessageV2>): String? = messages.sortedBy { it.createdAt }.firstOrNull { it.platformType == null }?.content?.replace('\n', ' ')?.take(50)
 
     override suspend fun updateChatTitle(chatRoom: ChatRoomV2, title: String) {
-        chatRoomV2Dao.editChatRoom(chatRoom.copy(title = title))
+        chatRoomV2Dao.editChatRoom(chatRoom.copy(title = title.replace('\n', ' ').take(50)))
     }
 
     override suspend fun updateChatThinkingEffort(chatId: Int, thinkingEffort: String?) {
@@ -644,7 +670,7 @@ class ChatRepositoryImpl @Inject constructor(
             )
 
             val savedChatRoom = chatRoom.copy(id = chatId.toInt())
-            updateChatTitle(savedChatRoom, updatedMessages[0].content.replace('\n', ' ').take(50))
+            updateChatTitle(savedChatRoom, updatedMessages[0].content)
 
             return savedChatRoom.copy(title = updatedMessages[0].content.replace('\n', ' ').take(50))
         }
@@ -674,7 +700,7 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteChatsV2(chatRooms: List<ChatRoomV2>) {
-        chatRoomDao.deleteChatRooms(*chatRooms.toTypedArray())
+        chatRoomV2Dao.deleteChatRooms(*chatRooms.toTypedArray())
     }
 
     override suspend fun getModelContextSettings(platform: PlatformV2): ModelContextSettings {
