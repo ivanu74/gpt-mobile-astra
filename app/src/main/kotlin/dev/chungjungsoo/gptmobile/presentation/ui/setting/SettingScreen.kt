@@ -266,7 +266,7 @@ private fun ThemeSettingsSheet(
                     themeViewModel.updateDynamicTheme(theme)
                 }
             }
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = stringResource(R.string.theme_mode),
                 style = MaterialTheme.typography.titleMedium,
