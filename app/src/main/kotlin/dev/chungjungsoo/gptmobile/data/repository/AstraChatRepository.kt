@@ -40,7 +40,7 @@ internal class AstraChatRepository(private val delegate: ChatRepository) : ChatR
 internal class AstraChatApi(
     private val delegate: OpenAIAPI,
     private val store: AstraFastModeStore,
-    private val validationMessage: (FunctionCallFailure) -> String = { it.message.orEmpty() }
+    private val validationMessage: suspend (FunctionCallFailure) -> String = { it.message.orEmpty() }
 ) : OpenAIAPI by delegate {
     override fun streamResponses(
         request: ResponsesRequest,

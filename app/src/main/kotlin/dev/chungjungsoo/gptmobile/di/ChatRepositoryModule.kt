@@ -1,7 +1,6 @@
 package dev.chungjungsoo.gptmobile.di
 
 import android.content.Context
-import android.util.Log
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -38,6 +37,7 @@ import dev.chungjungsoo.gptmobile.data.repository.ChatRepositoryImpl
 import dev.chungjungsoo.gptmobile.data.repository.LocalModelRepository
 import dev.chungjungsoo.gptmobile.data.repository.ModelCatalogRepository
 import dev.chungjungsoo.gptmobile.data.repository.SettingRepository
+import dev.chungjungsoo.gptmobile.data.repository.ToolErrorLog
 import dev.chungjungsoo.gptmobile.data.repository.ToolEventRecorder
 import javax.inject.Singleton
 
@@ -76,7 +76,8 @@ object ChatRepositoryModule {
         modelCapacityCache: ModelCapacityCache,
         fastModeStore: AstraFastModeStore,
         webSearchStore: WebSearchStore,
-        agentLimitStore: AgentLimitStore
+        agentLimitStore: AgentLimitStore,
+        toolErrorLog: ToolErrorLog
     ): ChatRepository = AstraChatRepository(
         ChatRepositoryImpl(
             context,
@@ -89,7 +90,7 @@ object ChatRepositoryModule {
             agentRunDao,
             settingRepository,
             AstraChatApi(openAIAPI, fastModeStore) { failure ->
-                Log.w("AstraFunctionCalls", failure.diagnostic)
+                toolErrorLog.record(failure)
                 context.getString(if (failure.conflict) R.string.astra_arguments_conflict else R.string.astra_call_validation_error)
             },
             groqAPI,
