@@ -224,7 +224,7 @@ fun AboutPageItem(
 ) {
     SettingItem(
         title = stringResource(R.string.about),
-        description = stringResource(R.string.about_description),
+        description = stringResource(R.string.astra_about_summary),
         onItemClick = onItemClick,
         showTrailingIcon = true,
         showLeadingIcon = false

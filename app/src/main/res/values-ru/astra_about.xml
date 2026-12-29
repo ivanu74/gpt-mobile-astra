@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_about_version">Версия %1$s (сборка %2$d)</string>
+    <string name="astra_about_source">Исходный код на GitHub</string>
+    <string name="astra_about_install">Установка и обновление</string>
+    <string name="astra_about_license">Лицензия Astra (GPLv3)</string>
+    <string name="astra_about_libraries">Лицензии библиотек</string>
+    <string name="astra_about_link_error">Нет приложения для открытия ссылки.</string>
+</resources>
