@@ -155,6 +155,7 @@ fun SettingScreen(
                 )
             }
             SettingsSection(title = stringResource(R.string.settings_app)) {
+                ToolErrorSetting()
                 AboutPageItem(onItemClick = onNavigateToAboutPage)
             }
 
@@ -191,8 +192,7 @@ private fun SettingTopBar(
             ) {
                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.go_back))
             }
-        },
-        scrollBehavior = scrollBehavior
+        }
     )
 }
 
