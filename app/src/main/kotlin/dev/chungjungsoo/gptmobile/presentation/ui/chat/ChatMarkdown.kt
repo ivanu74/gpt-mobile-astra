@@ -167,6 +167,7 @@ private fun ShortChatMarkdown(
     }
     val components = remember(highlightsBuilder, copyCodeToClipboard, displayMathByPlaceholder, annotator) {
         markdownComponents(
+            table = { ChatMarkdownTable(it.content, it.node, it.typography.table) },
             codeBlock = {
                 MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style ->
                     CodeBlockWithCopy(
