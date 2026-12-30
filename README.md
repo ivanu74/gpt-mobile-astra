@@ -63,7 +63,7 @@ In a chat where every selected profile uses the official OpenAI API, tap the doc
 
 - **Documents:** PDF, Word (`.doc`, `.docx`), Excel (`.xls`, `.xlsx`), and PowerPoint (`.ppt`, `.pptx`).
 - **Data and text:** CSV, TSV, Markdown, plain text, JSON, XML, YAML, and TOML.
-- **Source files:** Kotlin, Java, Python, JavaScript, TypeScript, and other supported extensions.
+- **Source files:** Kotlin, Java, Python, JavaScript, TypeScript, C, C++, and other supported extensions.
 
 Files must be nonempty. For requests containing documents, attachments must total **less than 50 MB**, including images and earlier attachments still in the request. The selected model must support the file type.
 
