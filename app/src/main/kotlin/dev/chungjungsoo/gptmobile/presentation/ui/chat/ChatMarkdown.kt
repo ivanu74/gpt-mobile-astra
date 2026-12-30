@@ -167,6 +167,7 @@ private fun ShortChatMarkdown(
     }
     val components = remember(highlightsBuilder, copyCodeToClipboard, displayMathByPlaceholder, annotator) {
         markdownComponents(
+            table = { ChatMarkdownTable(it.content, it.node, it.typography.table) },
             codeBlock = {
                 MarkdownCodeBlock(it.content, it.node, it.typography.code) { code, language, style ->
                     CodeBlockWithCopy(
@@ -316,7 +317,7 @@ private fun HighlightedCodeContent(
         key3 = highlightsBuilder
     ) {
         value = withContext(Dispatchers.Default) {
-            buildHighlightedAnnotatedString(code, language, highlightsBuilder)
+            buildHighlightedAnnotatedString(code, language, style, highlightsBuilder)
         }
     }
 
@@ -333,6 +334,7 @@ private fun HighlightedCodeContent(
 private fun buildHighlightedAnnotatedString(
     code: String,
     language: String?,
+    style: TextStyle,
     highlightsBuilder: Highlights.Builder
 ): AnnotatedString {
     val syntaxLanguage = language?.let { SyntaxLanguage.getByName(it) }
@@ -399,16 +401,18 @@ private fun resolveDisplayMathParagraph(
 ): List<ChatMarkdownBlock.DisplayMath>? {
     if (paragraphText.isEmpty()) return null
 
-    val placeholders = displayMathByPlaceholder.keys
-        .filter(paragraphText::contains)
-    if (placeholders.isEmpty()) return null
+    val displayMathBlocks = paragraphText.let { text ->
+        displayMathByPlaceholder.keys
+            .filter(text::contains)
+    }
+    if (displayMathBlocks.isEmpty()) return null
 
-    val nonPlaceholderText = placeholders.fold(paragraphText) { current, placeholder ->
+    val nonPlaceholderText = displayMathBlocks.fold(paragraphText) { current, placeholder ->
         current.replace(placeholder, " ")
     }
     if (nonPlaceholderText.isNotBlank()) return null
 
-    return placeholders.mapNotNull(displayMathByPlaceholder::get)
+    return displayMathBlocks.mapNotNull(displayMathByPlaceholder::get)
 }
 
 private fun String.containsDisplaySizedMath(): Boolean = listOf(
