@@ -30,6 +30,8 @@ Open **Settings**, add a provider profile, enter your API key for hosted models,
 
 Supported providers include OpenAI, Anthropic, Google Gemini, Groq, Mistral, Ollama, and OpenRouter. You can also configure custom API endpoints and model IDs. Model availability and supported features depend on the provider and your account.
 
+Markdown table headings and cells wrap onto multiple lines. Swipe horizontally on a wide table to see the other columns. This also works in saved replies without regenerating them.
+
 ## OpenAI controls
 
 - **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.

@@ -12,7 +12,8 @@
 | Astra.4.2 | Resumable stream recovery and function call validation errors | Merged; device validation pending |
 | Astra.4.3 | Ktor UTF-8 streaming fix and local validation diagnostics | Merged; device validation pending |
 | Astra.4.4 | Compaction reliability and bounded historical MCP evidence | Merged; manual compaction checked on device, automatic and repeated compaction pending |
-| Astra.5 | Android sharing, About screen, voice messages and audio files | About merged; single-file sharing in review; device validation pending |
+| Astra.5 | Android sharing, About screen, voice messages and audio files | About and single-file sharing merged; sharing a link to a new chat checked on device |
+| Astra.5.1 | Readable Markdown tables in chat | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -31,9 +32,10 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #14](https://github.com/ivanu74/gpt-mobile-astra/pull/14): Separate stream recovery from collector failures and reject conflicting arguments before executing any calls in the round.
 - [PR #15](https://github.com/ivanu74/gpt-mobile-astra/pull/15): Show the installed Astra version and build, app description, project links and licenses.
 - [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
-- [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten OpenAI function validation errors in a private on-device log.
+- [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten recent OpenAI function validation errors in a private on-device log.
 - [PR #18](https://github.com/ivanu74/gpt-mobile-astra/pull/18): Budget retained outcomes, adapt summary retries, preserve the full OpenAI compact window and avoid replaying covered exchanges. Share the private diagnostic log.
 - [PR #19](https://github.com/ivanu74/gpt-mobile-astra/pull/19): Bound historical MCP evidence and guard against duplicate writes within a reply, including across compaction.
+- [PR #20](https://github.com/ivanu74/gpt-mobile-astra/pull/20): Receive text, links and one shared file at a time in editable drafts.
 
 ## Upcoming features and acceptance criteria
 
@@ -50,8 +52,12 @@ Merged means the code is in `main`, not that a signed build has passed device te
 ### Astra.5
 
 - **About (merged).** Verify copying the version, opening links and viewing third-party notices on a device.
-- **Android Share (in review).** Accept text, links and one granted image or document per share, optionally with text. Offer new, current and recent chats. Confirm before appending, never send automatically. Test cold and warm launches, rotation, cancellation, multiple-file rejection, repeated shares, invalid grants, mixed profiles and OAuth on a device. Check saved and duplicated attachments after restart.
+- **Android Share (merged).** Sharing a link to a new chat worked on device. Verify images, documents, captions, current and recent chats, draft confirmation and manual sending. Test cold and warm launches, rotation, cancellation, multiple-file rejection, repeated shares, invalid grants, mixed profiles and OAuth on a device. Check saved and duplicated attachments after restart.
 - **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
+
+### Astra.5.1
+
+- **Markdown tables.** Check wrapping in headers and data cells, row dividers, top alignment and horizontal scrolling. Reopen a saved two-column reply and try a wide table, large fonts, inline formatting and streaming. Keep the existing long-message limits. Preserving table structure across separate Markdown slices is a follow-up.
 
 ## Quality of life improvements
 
