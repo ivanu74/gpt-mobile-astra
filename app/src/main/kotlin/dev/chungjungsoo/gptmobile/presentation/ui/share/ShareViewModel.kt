@@ -10,14 +10,15 @@ import dev.chungjungsoo.gptmobile.data.database.entity.ChatRoomV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepository
 import dev.chungjungsoo.gptmobile.data.repository.SettingRepository
+import dev.chungjungsoo.gptmobile.presentation.StartupRecoveryGate
 import dev.chungjungsoo.gptmobile.presentation.ui.chat.ChatAttachmentDraft
 import dev.chungjungsoo.gptmobile.presentation.ui.chat.ChatViewModel
-import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -51,6 +52,7 @@ internal class ShareViewModel @Inject constructor(
         work = viewModelScope.launch {
             var staged: ShareDraft? = null
             try {
+                StartupRecoveryGate.await()
                 withContext(Dispatchers.IO) {
                     val payload = intent.readShare()
                     importer.sweepPreviousProcess()
@@ -58,9 +60,12 @@ internal class ShareViewModel @Inject constructor(
                 }
                 pending = staged
                 staged = null
+                mutable.value = ShareState.Ready(checkNotNull(pending), emptyList(), emptyList())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                // A late exception from a cancelled stream must not replace a newer share.
+                ensureActive()
                 val message = when (error) {
                     is MultipleSharedFiles -> R.string.astra_share_multiple
                     is ShareTooLarge -> R.string.astra_share_size
@@ -70,7 +75,6 @@ internal class ShareViewModel @Inject constructor(
             } finally {
                 staged?.let { unused -> withContext(NonCancellable + Dispatchers.IO) { importer.discard(unused) } }
             }
-            pending?.let { mutable.value = ShareState.Ready(it, emptyList(), emptyList()) }
         }
         return true
     }
@@ -148,6 +152,7 @@ internal class ShareViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
+                ensureActive()
                 fail(R.string.astra_share_invalid)
             } finally {
                 promoted?.let { unused -> withContext(NonCancellable + Dispatchers.IO) { importer.discard(unused) } }

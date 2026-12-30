@@ -43,6 +43,12 @@
         <uses-native-library
             android:name="libvndksupport.so"
             android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libcdsprpc.so"
+            android:required="false" />
         <!-- AppAuth merges RedirectUriReceiverActivity using appAuthRedirectScheme.
              Register a scheme distinct from the application ID used for MCP. -->
         <activity
@@ -108,6 +114,7 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:directBootAware="false"
             android:exported="false"
+            android:foregroundServiceType="dataSync"
             tools:node="merge" />
         <provider
             android:name="androidx.startup.InitializationProvider"
