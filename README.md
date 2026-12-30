@@ -86,6 +86,8 @@ During one reply, Astra blocks repeated MCP call IDs on official OpenAI and chec
 
 ## Long chats and agent errors
 
+To compact a saved conversation manually, open its context settings and tap the compaction button once. A spinner and status text stay visible in that chat while compaction runs, even if you leave and return. Wait for the current reply or compaction to finish before starting another manual compaction in the same chat. Other chats remain available.
+
 Automatic and manual compaction shorten the context sent to the model, not the conversation saved on your device. Before a run, Astra keeps the current request intact and budgets recent turns together with their tool results. If compaction occurs after a tool round, Astra includes the task in the checkpoint source rather than appending the original command as a new request. The fresh session receives a continuation instruction, the current attachments, operation statuses and any exchanges not covered by the checkpoint. This does not guarantee that a model will never request the same action again.
 
 For later replies, Astra derives a short record from saved tool traces for the selected profile and answer revisions. It can include tool names, operation IDs, repository and file names, revisions, pull request numbers and check results, not full historical arguments, source files or logs. The record uses at most 4,096 estimated tokens and less on small models. Unconfirmed changes take priority. Check the local trace and verify the remote state when details are missing. Live tool results and code included in chat messages are separate from this limit.

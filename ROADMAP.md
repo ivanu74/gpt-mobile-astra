@@ -14,7 +14,8 @@
 | Astra.4.4 | Compaction reliability and bounded historical MCP evidence | Merged; manual compaction checked on device, automatic and repeated compaction pending |
 | Astra.5 | Android sharing, About screen, voice messages and audio files | About and single-file sharing merged; sharing a link to a new chat checked on device |
 | Astra.5.1 | Readable Markdown tables in chat | Merged; device validation pending |
-| Astra.5.2 | Minimal diagnostics for stopped replies | In review; device validation pending |
+| Astra.5.2 | Minimal diagnostics for stopped replies | Merged; HTTP and resume entries observed on device |
+| Astra.5.3 | Manual compaction progress and duplicate request prevention | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -38,6 +39,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #19](https://github.com/ivanu74/gpt-mobile-astra/pull/19): Bound historical MCP evidence and guard against duplicate writes within a reply, including across compaction.
 - [PR #20](https://github.com/ivanu74/gpt-mobile-astra/pull/20): Receive text, links and one shared file at a time in editable drafts.
 - [PR #21](https://github.com/ivanu74/gpt-mobile-astra/pull/21): Wrap Markdown table headers and cells and scroll wide tables horizontally.
+- [PR #22](https://github.com/ivanu74/gpt-mobile-astra/pull/22): Record minimal local diagnostics for stopped replies.
 
 ## Upcoming features and acceptance criteria
 
@@ -65,6 +67,10 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 - **Agent errors.** Verify one short local entry for an unrecoverable OpenAI stream, a final generation HTTP error or timeout, and a run, round or tool count limit. Check that partial text is retained and successful recovery and manual cancellation do not add generation errors. Check both locales and the shared ten-entry limit. Do not trace requests or change recovery behavior.
 
+### Astra.5.3
+
+- **Manual compaction.** Verify immediate feedback and a single operation per chat across rapid taps, multiple profiles, rotation, backgrounding and reopening the chat. Check that other chats remain usable and that stopping, failure and completion clear the indicator. Verify saved history, existing checkpoints, automatic compaction and follow-up replies. Test English and Russian on device.
+
 ## Quality of life improvements
 
 - Adjust model settings directly in chat and choose response verbosity (`verbosity`).
@@ -86,5 +92,4 @@ Preserve other providers, local models, Material 3, existing chats and settings.
 
 1. Branch from `main` for each feature. Review the diff and require successful Kotlin formatting, unit tests, Android lint and debug APK checks before merging.
 2. Merge the entire milestone before running [GPT Mobile Astra Release](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml) manually on `main`. Astra.4 requires search, statistics and agent limits.
-3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling.
-4. Check saved chats and profiles, then exercise new features on a device with the intended provider. Record outstanding limitations separately from CI results.
+3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling it. Check saved chats and profiles, then exercise new features on a device with the intended provider. Record outstanding limitations separately from CI results.
