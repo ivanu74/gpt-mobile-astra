@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.chungjungsoo.gptmobile.BuildConfig
+import dev.chungjungsoo.gptmobile.data.agent.AgentDiagnostic
 import dev.chungjungsoo.gptmobile.data.context.CompactDiagnostic
 import java.io.File
 import java.time.Instant
@@ -38,6 +39,10 @@ class ToolErrorLog internal constructor(private val store: DataStore<Preferences
     }
 
     internal suspend fun record(failure: FunctionCallFailure) = append("${failure.code} ${failure.diagnostic}")
+
+    internal suspend fun recordAgent(diagnostic: AgentDiagnostic) {
+        diagnostic.line?.let { append(it) }
+    }
 
     internal suspend fun recordCompaction(diagnostic: CompactDiagnostic) {
         diagnostic.line()?.let { append(it) }

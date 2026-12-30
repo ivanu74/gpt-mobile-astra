@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
@@ -27,6 +28,7 @@ class AgentRunner(
     private val afterCompleteExchange: (suspend (List<AgentToolExchange>) -> List<AgentToolExchange>)? = null
 ) {
     fun run(session: AgentProviderSession, tools: List<AgentTool>): Flow<AgentRunEvent> = flow {
+        val diagnostic = currentCoroutineContext()[AgentDiagnostic]
         val toolByName = tools.associateBy { it.definition.name }
         var executableToolByName = toolByName
         var exposedDefinitions = tools.map { it.definition }
@@ -39,10 +41,12 @@ class AgentRunner(
         val finishedInTime = withTimeoutOrNull(limits.runTimeoutMillis) {
             while (true) {
                 if (rounds >= limits.maxRounds) {
+                    diagnostic?.stop(AgentStop.AGENT_ROUND_LIMIT, limits.maxRounds.toLong())
                     emit(failed("Agent stopped after ${limits.maxRounds} model/tool rounds."))
                     return@withTimeoutOrNull
                 }
                 rounds += 1
+                diagnostic?.beginRound()
 
                 val calls = mutableListOf<ProviderEvent.ToolCall>()
                 var completed = false
@@ -66,6 +70,7 @@ class AgentRunner(
 
                                 is ProviderEvent.Failed -> {
                                     failed = true
+                                    diagnostic?.providerFailed()
                                     emit(AgentRunEvent.Provider(event))
                                 }
 
@@ -87,9 +92,11 @@ class AgentRunner(
                         emit(AgentRunEvent.Notice(TOOLS_UNAVAILABLE_MESSAGE, persistent = true))
                         continue
                     }
+                    diagnostic?.providerFailed()
                     emit(failed(error.message ?: "Tools are unavailable for this model."))
                     return@withTimeoutOrNull
                 } catch (error: Exception) {
+                    diagnostic?.providerFailed()
                     emit(failed(error.message ?: "Provider request failed."))
                     return@withTimeoutOrNull
                 }
@@ -100,10 +107,12 @@ class AgentRunner(
                     return@withTimeoutOrNull
                 }
                 if (rounds >= limits.maxRounds) {
+                    diagnostic?.stop(AgentStop.AGENT_ROUND_LIMIT, limits.maxRounds.toLong())
                     emit(failed("Agent stopped after ${limits.maxRounds} model/tool rounds."))
                     return@withTimeoutOrNull
                 }
                 if (toolCallCount + calls.size > limits.maxToolCalls) {
+                    diagnostic?.stop(AgentStop.AGENT_TOOL_LIMIT, limits.maxToolCalls.toLong())
                     emit(failed("Agent stopped before exceeding ${limits.maxToolCalls} tool calls."))
                     return@withTimeoutOrNull
                 }
@@ -134,6 +143,7 @@ class AgentRunner(
         }
 
         if (finishedInTime == null) {
+            diagnostic?.stop(AgentStop.AGENT_RUN_TIMEOUT, limits.runTimeoutMillis)
             emit(failed("Agent run timed out after ${limits.runTimeoutMillis} ms."))
         }
     }
