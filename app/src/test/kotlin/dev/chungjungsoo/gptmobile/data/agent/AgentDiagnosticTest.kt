@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,7 +50,10 @@ class AgentDiagnosticTest {
                 throw cancelled
             }
         }.exceptionOrNull()
-        assertSame(cancelled, failure)
+        // Coroutine stack trace recovery can copy the exception and retain the original as its cause.
+        assertTrue(failure is CancellationException)
+        assertEquals(cancelled.message, failure?.message)
+        assertTrue(generateSequence(failure) { it.cause }.take(8).any { it === cancelled })
         assertNull(diagnostic.line)
     }
 
