@@ -92,4 +92,5 @@ Preserve other providers, local models, Material 3, existing chats and settings.
 
 1. Branch from `main` for each feature. Review the diff and require successful Kotlin formatting, unit tests, Android lint and debug APK checks before merging.
 2. Merge the entire milestone before running [GPT Mobile Astra Release](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml) manually on `main`. Astra.4 requires search, statistics and agent limits.
-3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling it. Check saved chats and profiles, then exercise new features on a device with the intended provider. Record outstanding limitations separately from CI results.
+3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling.
+4. Check saved chats and profiles, then exercise new features on a device with the intended provider. Record outstanding limitations separately from CI results.
