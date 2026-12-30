@@ -317,7 +317,7 @@ private fun HighlightedCodeContent(
         key3 = highlightsBuilder
     ) {
         value = withContext(Dispatchers.Default) {
-            buildHighlightedAnnotatedString(code, language, style, highlightsBuilder)
+            buildHighlightedAnnotatedString(code, language, highlightsBuilder)
         }
     }
 
@@ -334,7 +334,6 @@ private fun HighlightedCodeContent(
 private fun buildHighlightedAnnotatedString(
     code: String,
     language: String?,
-    style: TextStyle,
     highlightsBuilder: Highlights.Builder
 ): AnnotatedString {
     val syntaxLanguage = language?.let { SyntaxLanguage.getByName(it) }
@@ -401,18 +400,16 @@ private fun resolveDisplayMathParagraph(
 ): List<ChatMarkdownBlock.DisplayMath>? {
     if (paragraphText.isEmpty()) return null
 
-    val displayMathBlocks = paragraphText.let { text ->
-        displayMathByPlaceholder.keys
-            .filter(text::contains)
-    }
-    if (displayMathBlocks.isEmpty()) return null
+    val placeholders = displayMathByPlaceholder.keys
+        .filter(paragraphText::contains)
+    if (placeholders.isEmpty()) return null
 
-    val nonPlaceholderText = displayMathBlocks.fold(paragraphText) { current, placeholder ->
+    val nonPlaceholderText = placeholders.fold(paragraphText) { current, placeholder ->
         current.replace(placeholder, " ")
     }
     if (nonPlaceholderText.isNotBlank()) return null
 
-    return displayMathBlocks.mapNotNull(displayMathByPlaceholder::get)
+    return placeholders.mapNotNull(displayMathByPlaceholder::get)
 }
 
 private fun String.containsDisplaySizedMath(): Boolean = listOf(
