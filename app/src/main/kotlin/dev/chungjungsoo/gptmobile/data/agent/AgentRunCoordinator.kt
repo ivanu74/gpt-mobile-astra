@@ -221,15 +221,15 @@ class AgentRunCoordinator @Inject constructor(
      */
     suspend fun finishUnstartedRuns(runs: List<Pair<String, MessageV2>>, status: String, error: String?): Boolean {
         val completedAt = currentEpochSeconds()
-        var allWritten = true
+        var completedWrites = true
         runs.forEach { (runId, assistantMessage) ->
             runCatching {
                 if (error != null) chatRepository.updateAgentMessage(terminalAgentMessage(assistantMessage, error, completedAt))
             }
             runCatching { chatRepository.finishQueuedAgentRun(runId, status, completedAt, error) }
-                .onFailure { allWritten = false }
+                .onFailure { completedWrites = false }
         }
-        return allWritten
+        return completedWrites
     }
 
     fun cancelAll() {
@@ -411,9 +411,7 @@ class AgentRunCoordinator @Inject constructor(
             commitTerminalAgentRun(
                 finishRun = finishRun,
                 persistMessage = {
-                    if (persistError != null) {
-                        chatRepository.updateAgentMessage(terminalMessage)
-                    }
+                    if (persistError != null) chatRepository.updateAgentMessage(terminalMessage)
                 }
             )
         }
@@ -455,9 +453,10 @@ internal fun terminalAgentMessage(message: MessageV2, error: String?, completedA
     if (error == null) return message.copy(createdAt = completedAt).resetActiveRevision()
 
     val updatedContent = buildAssistantErrorContent(message.content, error)
+    val appendedError = assistantErrorAppendedText(message.content, updatedContent)
     return message.copy(
         content = updatedContent,
-        timeline = message.timeline.appendChronologicalText(assistantErrorAppendedText(message.content, error)),
+        timeline = message.timeline.appendChronologicalText(appendedError),
         createdAt = completedAt
     ).resetActiveRevision()
 }
