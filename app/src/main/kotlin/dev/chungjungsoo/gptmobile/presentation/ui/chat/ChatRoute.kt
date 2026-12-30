@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,7 +54,9 @@ internal fun ChatRoute(
     val settings by chat.chatContextState.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalManualCompaction provides active) {
         Column(Modifier.fillMaxSize().then(if (active) Modifier.statusBarsPadding() else Modifier)) {
-            if (active && settings == null) CompactionProgress(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            if (active && settings == null) {
+                CompactionProgress(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            }
             ChatScreen(chatViewModel = chat, onBackAction = onBackAction, onNavigateToLocalModels = onNavigateToLocalModels)
         }
     }

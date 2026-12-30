@@ -248,9 +248,10 @@ fun NavGraphBuilder.settingNavigation(
         composable(Route.TOOL_CONNECTIONS) {
             ToolConnectionsScreen(
                 viewModel = toolConnectionsViewModel,
+                onLaunchOAuth = onLaunchOAuth,
                 onNavigationClick = { navController.navigateUp() },
-                onNavigateToAddConnection = { navController.navigate(Route.ADD_TOOL_CONNECTION) },
-                onNavigateToEditConnection = { connectionUid ->
+                onAddConnectionClick = { navController.navigate(Route.ADD_TOOL_CONNECTION) },
+                onEditConnectionClick = { connectionUid ->
                     navController.navigate(Route.EDIT_TOOL_CONNECTION.replace("{connectionUid}", connectionUid))
                 }
             )
@@ -259,8 +260,7 @@ fun NavGraphBuilder.settingNavigation(
             ToolConnectionEditorScreen(
                 viewModel = toolConnectionsViewModel,
                 onNavigationClick = { navController.navigateUp() },
-                onSaveComplete = { navController.navigateUp() },
-                onLaunchOAuth = onLaunchOAuth
+                onSaveComplete = { navController.navigateUp() }
             )
         }
         composable(
@@ -271,14 +271,13 @@ fun NavGraphBuilder.settingNavigation(
                 connectionUid = it.arguments?.getString("connectionUid"),
                 viewModel = toolConnectionsViewModel,
                 onNavigationClick = { navController.navigateUp() },
-                onSaveComplete = { navController.navigateUp() },
-                onLaunchOAuth = onLaunchOAuth
+                onSaveComplete = { navController.navigateUp() }
             )
         }
         composable(Route.ABOUT_PAGE) {
             AboutScreen(
                 onNavigationClick = { navController.navigateUp() },
-                onNavigateToLicense = { navController.navigate(Route.LICENSE) }
+                onNavigationToLicense = { navController.navigate(Route.LICENSE) }
             )
         }
         composable(Route.LICENSE) {

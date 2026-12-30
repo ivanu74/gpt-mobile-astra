@@ -143,8 +143,9 @@ internal fun ChatContextPlatformPicker(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 platforms.forEach { platform ->
-                    TextButton(onClick = { onSelect(platform.uid) }, modifier = Modifier.fillMaxWidth())
-                    { Text(platform.name) }
+                    TextButton(onClick = { onSelect(platform.uid) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(platform.name)
+                    }
                 }
             }
         },
