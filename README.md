@@ -92,7 +92,9 @@ For later replies, Astra derives a short record from saved tool traces for the s
 
 Astra uses [OpenAI standalone compaction](https://developers.openai.com/api/docs/guides/compaction/) on eligible requests and keeps the complete returned window. When native compaction is unavailable or unusable, the same profile can summarize history in batches without tools or Web Search. Auxiliary requests can cost extra. Local token estimates are approximate. If compaction fails, the original chat and last valid checkpoint are kept.
 
-Open **Settings → App → Agent errors** to copy one diagnostic or clear the log. Astra keeps up to 10 recent OpenAI function validation and compaction errors together on this device, outside Android backups. Entries include time, build, error code and technical details such as argument sizes, replacement character counts, compaction mode, native outcome and token estimates. A recovered native failure means the text fallback succeeded. Entries exclude messages, tool names, arguments, file contents and credentials. Astra does not upload the log.
+Open **Settings → App → Agent errors** to copy one diagnostic or clear the log. Astra keeps up to 10 recent entries (512 characters each) on this device, outside Android backups. Entries include time, build and an error code. OpenAI function validation and compaction errors include technical details such as argument sizes, replacement character counts, compaction mode, native outcome and token estimates. A recovered native failure means the text fallback succeeded.
+
+If a reply stops, the same log can show a final HTTP status, a timeout category, an agent limit or why OpenAI streaming could not resume. The resume entry includes the last failure category, resume attempt count and whether the stream had produced output events. It does not identify the underlying cause of a network interruption. Successful reconnections and manual stops do not add generation errors. Entries exclude messages, tool names, arguments, file contents, credentials, response IDs and raw server or exception text. Astra does not upload the log.
 
 ## Privacy
 

@@ -1,5 +1,7 @@
 package dev.chungjungsoo.gptmobile.data.network
 
+import dev.chungjungsoo.gptmobile.data.agent.generationHttpFailure
+import dev.chungjungsoo.gptmobile.data.agent.generationTimeout
 import dev.chungjungsoo.gptmobile.data.dto.google.request.GenerateContentRequest
 import dev.chungjungsoo.gptmobile.data.dto.google.response.ErrorDetail
 import dev.chungjungsoo.gptmobile.data.dto.google.response.GenerateContentResponse
@@ -106,6 +108,7 @@ class GoogleAPIImpl @Inject constructor(
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     val errorBody = response.body<String>()
+                    generationHttpFailure(response.status.value)
                     throwIfToolDefinitionsRejected(
                         response.status.value,
                         !request.tools.isNullOrEmpty(),
@@ -156,6 +159,7 @@ class GoogleAPIImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException || e is dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException) throw e
+            generationTimeout(e)
             val errorMessage = when (e) {
                 is java.net.UnknownHostException -> "Network error: Unable to resolve host."
                 is java.nio.channels.UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."

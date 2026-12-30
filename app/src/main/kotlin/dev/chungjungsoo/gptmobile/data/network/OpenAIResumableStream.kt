@@ -1,5 +1,9 @@
 package dev.chungjungsoo.gptmobile.data.network
 
+import dev.chungjungsoo.gptmobile.data.agent.AgentDiagnostic
+import dev.chungjungsoo.gptmobile.data.agent.ResumeStop
+import dev.chungjungsoo.gptmobile.data.agent.StreamCause
+import dev.chungjungsoo.gptmobile.data.agent.streamCause
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseErrorEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponsesStreamEvent
@@ -83,13 +87,26 @@ internal fun NetworkClient.streamResumableResponses(
     var remoteFinished = false
     var resumeAttempts = 0
     var failure: Throwable? = null
+    val diagnostic = currentCoroutineContext()[AgentDiagnostic]
+    var lastCause = StreamCause.EOF
+
+    fun paused(id: String): ResponseErrorEvent {
+        val reason = when {
+            pathSegment(id) == null -> ResumeStop.INVALID_ID
+            outputWithoutCursor || (sawOutput && lastSequence == null) -> ResumeStop.MISSING_SEQUENCE
+            resumeAttempts >= MAX_RESUME_ATTEMPTS -> ResumeStop.ATTEMPTS_EXHAUSTED
+            else -> ResumeStop.NON_RETRYABLE
+        }
+        diagnostic?.resume(reason, lastCause, resumeAttempts, sawOutput)
+        return pauseEvent()
+    }
 
     try {
         while (currentCoroutineContext().isActive) {
             val id = responseId
             if (id != null) {
                 if (!canResume(id, sawOutput, outputWithoutCursor, lastSequence) || resumeAttempts >= MAX_RESUME_ATTEMPTS) {
-                    emit(pauseEvent())
+                    emit(paused(id))
                     break
                 }
                 if (resumeAttempts > 0) {
@@ -101,6 +118,7 @@ internal fun NetworkClient.streamResumableResponses(
             // Flow.catch belongs to one HTTP attempt. A collector failure (even an
             // IOException) must escape emitAll without reconnecting or emitting again.
             var halt = false
+            lastCause = StreamCause.EOF
             val attempt = flow<ResponsesStreamEvent> {
                 val call = if (id == null) {
                     client.preparePost(responsesUrl) {
@@ -126,6 +144,7 @@ internal fun NetworkClient.streamResumableResponses(
                 call.execute { response ->
                     if (!response.status.isSuccess()) {
                         val errorBody = response.body<String>()
+                        diagnostic?.http(response.status.value)
                         throwIfToolDefinitionsRejected(response.status.value, !request.tools.isNullOrEmpty(), errorBody)
                         if (id == null) remoteFinished = true
                         halt = true
@@ -172,6 +191,7 @@ internal fun NetworkClient.streamResumableResponses(
                 currentCoroutineContext().ensureActive()
                 if (error !is IOException && error !is UnresolvedAddressException && error !is HttpRequestTimeoutException) throw error
                 if (halt) return@catch
+                lastCause = streamCause(error)
                 val current = responseId
                 if (error !is SSLException && error !is ProtocolException && current != null &&
                     canResume(current, sawOutput, outputWithoutCursor, lastSequence)
@@ -179,7 +199,12 @@ internal fun NetworkClient.streamResumableResponses(
                     return@catch
                 }
                 halt = true
-                emit(if (current != null && sawOutput) pauseEvent() else networkErrorEvent(error))
+                if (current != null && sawOutput) {
+                    emit(paused(current))
+                } else {
+                    diagnostic?.timeout(error)
+                    emit(networkErrorEvent(error))
+                }
             }
             emitAll(attempt)
             currentCoroutineContext().ensureActive()
