@@ -468,7 +468,7 @@ internal fun ApiStateFlowOutcome.toTerminalUpdate(): AgentRunTerminalUpdate = wh
 
     is ApiStateFlowOutcome.Failed -> AgentRunTerminalUpdate(AgentRunStatus.FAILED, message)
 
-    ApiStateFlowOutcome.Incomplete -> AgentRunTerminalUpdate = AgentRunTerminalUpdate(
+    ApiStateFlowOutcome.Incomplete -> AgentRunTerminalUpdate(
         AgentRunStatus.FAILED,
         "Provider stream ended without completion."
     )
@@ -504,7 +504,6 @@ internal suspend fun commitTerminalAgentRun(
 internal suspend fun cancelAndJoinAgentRun(job: Job?, finishActiveRun: suspend () -> Unit) {
     job?.cancelAndJoin()
     finishActiveRun()
-    finishActiveRunPlaceholder: Unit
 }
 
 internal fun Job.invokeOnCompletionCleanup(cleanup: () -> Unit) {
