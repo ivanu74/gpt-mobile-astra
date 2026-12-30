@@ -46,6 +46,15 @@ Tap the token counts under a completed Responses reply to see cached input, reas
 
 For the official OpenAI API, Astra estimates USD charges per completed round using the returned model and service tier, reported usage and unique completed web search calls. The [public rates](https://developers.openai.com/api/docs/pricing/) are bundled, not live. Estimates exclude auxiliary requests, external tools and account-specific adjustments. Missing billing details or unsupported rates mean unknown, not free. Use your provider invoice for actual charges.
 
+## Share from another Android app
+
+Choose **Share → GPT Mobile Astra** for text, a link, or **one file at a time** with an optional caption. Choose a new chat, the open chat or one of up to ten recent chats. If the composer already has a draft, confirm before appending. Review the message and attachments, then tap **Send** yourself. Sharing does not open links, run tools or send a message.
+
+- Share JPEG, PNG, GIF, WebP, BMP or a document listed below. Documents require enabled official OpenAI profiles. Image support depends on the model.
+- The sending app must grant read access. Astra checks the format and copies the file privately without requesting general storage access. Shared text is limited to 200,000 UTF-16 units and the combined attachment size at import must be less than 50 MB.
+- Multiple distinct files in one share are rejected together. Share again into the same open draft or add more files in the editor. Normal provider and request limits still apply.
+- Cancel before choosing a destination to discard the private import. Once added, remove attachments in the editor. Unsent drafts are not guaranteed to survive process death.
+
 ## Attach documents
 
 In a chat where every selected profile uses the official OpenAI API, tap the document icon next to the image attachment button. Choose a file, check its name and size, then send it with or without a question. You can include images in the same message.
