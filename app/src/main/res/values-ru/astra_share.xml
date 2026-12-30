@@ -1,0 +1,18 @@
+<resources>
+    <string name="astra_share_title">Поделиться в Astra</string>
+    <string name="astra_share_hint">Выберите чат и проверьте черновик. Сообщение не отправится автоматически.</string>
+    <string name="astra_share_current">Текущий чат</string>
+    <string name="astra_share_recent">Недавние чаты</string>
+    <string name="astra_share_existing">В чате уже есть черновик</string>
+    <string name="astra_share_append_question">Добавить полученные данные к сообщению и сохранить его вложения?</string>
+    <string name="astra_share_append">Добавить</string>
+    <string name="astra_share_another">Выбрать другой чат</string>
+    <string name="astra_share_importing">Подготовка черновика…</string>
+    <string name="astra_share_multiple">Передавайте по одному файлу за раз. Остальные можно добавить в чате.</string>
+    <string name="astra_share_invalid">Не удалось импортировать данные. Проверьте доступ к файлу, его формат и длину текста.</string>
+    <string name="astra_share_size">Суммарный размер файла и вложений черновика должен быть меньше 50 МБ.</string>
+    <string name="astra_share_document">Для документов нужны только включённые профили с официальным API OpenAI. Выберите совместимый чат.</string>
+    <string name="astra_share_profiles">Выберите чат с активными профилями или включите профиль в настройках.</string>
+    <string name="astra_share_busy">Черновик изменился или чат занят. Завершите текущее действие, прежде чем добавлять данные.</string>
+    <string name="astra_share_pending">Сначала завершите или отмените предыдущий импорт.</string>
+</resources>
