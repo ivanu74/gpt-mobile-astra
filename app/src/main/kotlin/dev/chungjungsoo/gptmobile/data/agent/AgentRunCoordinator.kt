@@ -55,7 +55,8 @@ data class AgentRunRequest(
 data class ActiveAgentRun(
     val runId: String,
     val chatId: Int,
-    val profileUid: String
+    val profileUid: String,
+    val isManualCompaction: Boolean = false
 )
 
 data class AgentRunNotice(
@@ -95,8 +96,9 @@ class AgentRunCoordinator @Inject constructor(
         val runId = UUID.randomUUID().toString()
         val job = scope.async(start = CoroutineStart.LAZY) {
             withChatGate(chatId) {
-                check(_activeRuns.value.values.none { it.chatId == chatId && it.runId != runId }) {
-                    "Wait for this conversation's active replies before compacting."
+                // A reply may have acquired the gate just before our reservation.
+                if (_activeRuns.value.values.any { it.chatId == chatId && it.runId != runId }) {
+                    return@withChatGate busyCompaction()
                 }
                 collectCompactionResult(
                     timeoutMillis = AgentRunLimits().runTimeoutMillis,
@@ -105,12 +107,18 @@ class AgentRunCoordinator @Inject constructor(
             }
         }
         jobs[runId] = job
+        // Publish before scheduling: a second screen must not queue another paid operation.
+        val run = ActiveAgentRun(runId, chatId, platform.uid, isManualCompaction = true)
+        val reserved = reserveCompaction(run)
         job.invokeOnCompletionCleanup {
             jobs.remove(runId)
             interruptingRunIds.remove(runId)
-            _activeRuns.update { it - runId }
+            if (reserved) _activeRuns.update { it - runId }
         }
-        _activeRuns.update { it + (runId to ActiveAgentRun(runId, chatId, platform.uid)) }
+        if (!reserved) {
+            job.cancel()
+            return CompletableDeferred(busyCompaction())
+        }
         try {
             AgentRunForegroundService.start(context)
         } catch (error: RuntimeException) {
@@ -120,6 +128,20 @@ class AgentRunCoordinator @Inject constructor(
         job.start()
         return job
     }
+
+    private fun reserveCompaction(run: ActiveAgentRun): Boolean {
+        while (true) {
+            val active = _activeRuns.value
+            if (active.values.any { it.chatId == run.chatId }) return false
+            if (_activeRuns.compareAndSet(active, active + (run.runId to run))) return true
+        }
+    }
+
+    private fun busyCompaction() = CompactionResult(
+        CompactionStatus.FAILED,
+        string(R.string.chat_compaction_busy, "Wait for the current reply or compaction to finish.")
+    )
+
     val liveSnapshots = streamPublisher.snapshots
 
     fun start(requests: List<AgentRunRequest>) {
@@ -433,10 +455,9 @@ internal fun terminalAgentMessage(message: MessageV2, error: String?, completedA
     if (error == null) return message.copy(createdAt = completedAt).resetActiveRevision()
 
     val updatedContent = buildAssistantErrorContent(message.content, error)
-    val appendedError = assistantErrorAppendedText(message.content, updatedContent)
     return message.copy(
         content = updatedContent,
-        timeline = message.timeline.appendChronologicalText(appendedError),
+        timeline = message.timeline.appendChronologicalText(assistantErrorAppendedText(message.content, error)),
         createdAt = completedAt
     ).resetActiveRevision()
 }
