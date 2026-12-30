@@ -1,0 +1,18 @@
+<resources>
+    <string name="astra_share_title">Share to Astra</string>
+    <string name="astra_share_hint">Choose a chat to review and edit the draft. Nothing is sent automatically.</string>
+    <string name="astra_share_current">Current chat</string>
+    <string name="astra_share_recent">Recent chats</string>
+    <string name="astra_share_existing">This chat already has a draft</string>
+    <string name="astra_share_append_question">Add the shared content to the existing message and keep its attachments?</string>
+    <string name="astra_share_append">Add to draft</string>
+    <string name="astra_share_another">Choose another chat</string>
+    <string name="astra_share_importing">Preparing draft…</string>
+    <string name="astra_share_multiple">Share one file at a time. You can add more files in the chat.</string>
+    <string name="astra_share_invalid">Could not import the shared content. Check file access, format and text length.</string>
+    <string name="astra_share_size">Shared files and draft attachments must total less than 50 MB.</string>
+    <string name="astra_share_document">Documents require enabled profiles using the official OpenAI API only. Choose a compatible chat.</string>
+    <string name="astra_share_profiles">Choose a chat with enabled profiles or enable a profile in Settings.</string>
+    <string name="astra_share_busy">The draft changed or the chat is busy. Finish the current action before adding shared content.</string>
+    <string name="astra_share_pending">Finish or cancel the previous share first.</string>
+</resources>

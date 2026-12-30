@@ -11,8 +11,8 @@
 | Astra.4.1 | OpenAI function call streaming and MCP reliability | Merged; initial device checks passed, conflict reported |
 | Astra.4.2 | Resumable stream recovery and function call validation errors | Merged; device validation pending |
 | Astra.4.3 | Ktor UTF-8 streaming fix and local validation diagnostics | Merged; device validation pending |
-| Astra.4.4 | Compaction reliability and bounded historical MCP evidence | Compaction merged; MCP history in review; device validation pending |
-| Astra.5 | Android sharing, About screen, voice messages and audio files | About merged; sharing in progress; device validation pending |
+| Astra.4.4 | Compaction reliability and bounded historical MCP evidence | Merged; manual compaction checked on device, automatic and repeated compaction pending |
+| Astra.5 | Android sharing, About screen, voice messages and audio files | About merged; single-file sharing in review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -33,6 +33,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
 - [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten OpenAI function validation errors in a private on-device log.
 - [PR #18](https://github.com/ivanu74/gpt-mobile-astra/pull/18): Budget retained outcomes, adapt summary retries, preserve the full OpenAI compact window and avoid replaying covered exchanges. Share the private diagnostic log.
+- [PR #19](https://github.com/ivanu74/gpt-mobile-astra/pull/19): Bound historical MCP evidence and guard against duplicate writes within a reply, including across compaction.
 
 ## Upcoming features and acceptance criteria
 
@@ -43,14 +44,13 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 ### Astra.4.4
 
-- **Historical MCP evidence (in review).** Rebuild a bounded record from saved traces without replaying source files, write bodies or logs. Keep confirmed and uncertain changes outside generated summaries. Verify at least 90% estimated reduction on a synthetic repeated-source fixture.
-- **Replay protection (in review).** Reserve possible writes before concurrent execution. Keep reservations for one reply across compaction and uncertain results. Test duplicate IDs, reordered arguments, independent servers and fresh replies with synthetic tools only. This is not server-side idempotency.
-- **Device validation pending.** Try manual and automatic compaction in a long Russian development chat, continue after two compactions, reopen the chat and check the original messages, selected revisions and attachments. Test cancellation, failures, fallback diagnostics and both locales. Verify an additional provider and a local model if available.
+- **Initial device check.** Manual compaction of the previously failing long chat succeeded. Follow-up GitHub reads and context recall worked without reported agent errors. There was no pre-compaction token baseline.
+- **Remaining checks.** Try automatic and repeated compaction, reopen the chat and check the original messages, selected revisions and attachments. Test cancellation, failures, fallback diagnostics and both locales. Verify an additional provider and a local model if available. Use synthetic tools for duplicate-write checks.
 
 ### Astra.5
 
 - **About (merged).** Verify copying the version, opening links and viewing third-party notices on a device.
-- **Android Share.** Accept shared text and files in an editable draft. Validate access, format and size before sending. Never send automatically.
+- **Android Share (in review).** Accept text, links and one granted image or document per share, optionally with text. Offer new, current and recent chats. Confirm before appending, never send automatically. Test cold and warm launches, rotation, cancellation, multiple-file rejection, repeated shares, invalid grants, mixed profiles and OAuth on a device. Check saved and duplicated attachments after restart.
 - **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
 
 ## Quality of life improvements

@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,11 +16,14 @@ import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.agent.tool.MCP_OAUTH_SCHEME
 import dev.chungjungsoo.gptmobile.data.agent.tool.isMcpOAuthCallbackUri
 import dev.chungjungsoo.gptmobile.presentation.common.LocalDynamicTheme
@@ -33,6 +37,9 @@ import dev.chungjungsoo.gptmobile.presentation.theme.GPTMobileTheme
 import dev.chungjungsoo.gptmobile.presentation.theme.toApplicationNightMode
 import dev.chungjungsoo.gptmobile.presentation.ui.localmodel.LocalModelReplacementHost
 import dev.chungjungsoo.gptmobile.presentation.ui.setting.ToolConnectionsViewModel
+import dev.chungjungsoo.gptmobile.presentation.ui.share.ShareHost
+import dev.chungjungsoo.gptmobile.presentation.ui.share.ShareViewModel
+import dev.chungjungsoo.gptmobile.presentation.ui.share.isAstraShare
 import kotlinx.coroutines.flow.first
 
 @AndroidEntryPoint
@@ -41,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private val mainViewModel: MainViewModel by viewModels()
     private val themeViewModel: ThemeViewModel by viewModels()
     private val toolConnectionsViewModel: ToolConnectionsViewModel by viewModels()
+    private val shareViewModel: ShareViewModel by viewModels()
     private lateinit var authTabLauncher: ActivityResultLauncher<Intent>
     private lateinit var oauthCustomTabLauncher: ActivityResultLauncher<Intent>
     private var lastOAuthCallback: String? = null
@@ -48,8 +56,7 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var isThemeModeReady = false
 
-    @Volatile
-    private var isStartupRouteReady = false
+    private var isStartupRouteReady by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().apply {
@@ -67,6 +74,13 @@ class MainActivity : ComponentActivity() {
         // Prevent keyboard from pushing the entire view up - composable handles insets via imePadding()
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
 
+        val incoming = intent
+        if (incoming?.isAstraShare() == true) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+            if (savedInstanceState == null && incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                receiveShare(incoming)
+            }
+        }
         setContent {
             val navController = rememberNavController()
             val isReady by mainViewModel.isReady.collectAsStateWithLifecycle()
@@ -98,6 +112,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(navController) {
                             navController.awaitStartupRoute()
                         }
+                        if (isStartupRouteReady) ShareHost(navController, shareViewModel)
                     }
                 }
             }
@@ -107,8 +122,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.isAstraShare()) {
+            setIntent(Intent(Intent.ACTION_MAIN))
+            receiveShare(intent)
+            return
+        }
         setIntent(intent)
         dispatchOAuthIntent(intent)
+    }
+
+    private fun receiveShare(intent: Intent) {
+        if (!shareViewModel.receive(intent)) {
+            Toast.makeText(this, R.string.astra_share_pending, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun launchOAuth(authorizationUri: String) {
