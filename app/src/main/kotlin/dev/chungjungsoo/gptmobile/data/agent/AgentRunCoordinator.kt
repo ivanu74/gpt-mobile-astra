@@ -12,6 +12,7 @@ import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.database.entity.appendChronologicalText
 import dev.chungjungsoo.gptmobile.data.database.entity.resetActiveRevision
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepository
+import dev.chungjungsoo.gptmobile.data.repository.ToolErrorLog
 import dev.chungjungsoo.gptmobile.presentation.service.AgentRunForegroundService
 import dev.chungjungsoo.gptmobile.util.ApiStateFlowOutcome
 import dev.chungjungsoo.gptmobile.util.assistantErrorAppendedText
@@ -68,7 +69,8 @@ data class AgentRunNotice(
 @Singleton
 class AgentRunCoordinator @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val errorLog: ToolErrorLog? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
@@ -285,8 +287,10 @@ class AgentRunCoordinator @Inject constructor(
             if (!withContext(NonCancellable) { chatRepository.markAgentRunRunning(request.runId, startedAt) }) return
             // cancelRuns can land after this run was registered but before its job could be cancelled.
             if (request.runId in cancelledBeforeStart) throw CancellationException("Canceled before the reply started.")
+            val diagnostic = AgentDiagnostic()
             val outcome = collectGenerationOutcome(
-                timeoutMessage = string(R.string.agent_run_timeout, "The response timed out. Partial output was kept.")
+                timeoutMessage = string(R.string.agent_run_timeout, "The response timed out. Partial output was kept."),
+                diagnostic = diagnostic
             ) {
                 chatRepository.completeChat(
                     request.userMessages,
@@ -333,6 +337,7 @@ class AgentRunCoordinator @Inject constructor(
                     )
                 }
             )
+            if (outcome is ApiStateFlowOutcome.Failed) errorLog?.recordAgent(diagnostic)
         } catch (error: CancellationException) {
             withContext(NonCancellable) {
                 val completedAt = currentEpochSeconds()
@@ -450,9 +455,13 @@ internal fun ApiStateFlowOutcome.toTerminalUpdate(): AgentRunTerminalUpdate = wh
 internal suspend fun collectGenerationOutcome(
     timeoutMillis: Long = AgentRunLimits().runTimeoutMillis,
     timeoutMessage: String,
+    diagnostic: AgentDiagnostic = AgentDiagnostic(),
     collect: suspend () -> ApiStateFlowOutcome
-): ApiStateFlowOutcome = withTimeoutOrNull(timeoutMillis) { collect() }
-    ?: ApiStateFlowOutcome.Failed(timeoutMessage)
+): ApiStateFlowOutcome = withTimeoutOrNull(timeoutMillis) { withContext(diagnostic) { collect() } }
+    ?: run {
+        diagnostic.stop(AgentStop.AGENT_RUN_TIMEOUT, timeoutMillis)
+        ApiStateFlowOutcome.Failed(timeoutMessage)
+    }
 
 internal suspend fun collectCompactionResult(
     timeoutMillis: Long,
