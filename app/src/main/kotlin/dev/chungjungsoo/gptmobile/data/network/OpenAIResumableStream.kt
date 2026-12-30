@@ -94,8 +94,8 @@ internal fun NetworkClient.streamResumableResponses(
         val reason = when {
             pathSegment(id) == null -> ResumeStop.INVALID_ID
             outputWithoutCursor || (sawOutput && lastSequence == null) -> ResumeStop.MISSING_SEQUENCE
-            lastCause == StreamCause.TLS || lastCause == StreamCause.PROTOCOL -> ResumeStop.NON_RETRYABLE
-            else -> ResumeStop.ATTEMPTS_EXHAUSTED
+            resumeAttempts >= MAX_RESUME_ATTEMPTS -> ResumeStop.ATTEMPTS_EXHAUSTED
+            else -> ResumeStop.NON_RETRYABLE
         }
         diagnostic?.resume(reason, lastCause, resumeAttempts, sawOutput)
         return pauseEvent()
@@ -289,7 +289,7 @@ private suspend fun consumeSse(channel: ByteReadChannel, onData: suspend (String
 
             line.startsWith("data:") -> {
                 val value = line.removePrefix("data:")
-                dataLines += if (value.startsWith(" ")) dataLines += value.drop(1) else value
+                dataLines += if (value.startsWith(" ")) value.drop(1) else value
             }
         }
     }
