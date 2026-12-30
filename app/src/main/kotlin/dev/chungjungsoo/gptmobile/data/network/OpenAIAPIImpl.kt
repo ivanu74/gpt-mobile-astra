@@ -1,5 +1,7 @@
 package dev.chungjungsoo.gptmobile.data.network
 
+import dev.chungjungsoo.gptmobile.data.agent.generationHttpFailure
+import dev.chungjungsoo.gptmobile.data.agent.generationTimeout
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ChatCompletionRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.CompactResponsesRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.CompactResponsesResult
@@ -121,6 +123,7 @@ class OpenAIAPIImpl @Inject constructor(
         }.execute { response ->
             if (!response.status.isSuccess()) {
                 val errorBody = response.body<String>()
+                generationHttpFailure(response.status.value)
                 throwIfToolDefinitionsRejected(response.status.value, !request.tools.isNullOrEmpty(), errorBody)
 
                 val errorMessage = openAiFailureMessage(response.status.value, errorBody)
@@ -164,6 +167,7 @@ class OpenAIAPIImpl @Inject constructor(
         }
     }.catch { e ->
         if (e !is Exception || e is CancellationException || e is dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException) throw e
+        generationTimeout(e)
         val errorMessage = when (e) {
             is java.net.UnknownHostException -> "Network error: Unable to resolve host."
             is java.nio.channels.UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."
@@ -210,6 +214,7 @@ class OpenAIAPIImpl @Inject constructor(
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     val errorBody = response.body<String>()
+                    generationHttpFailure(response.status.value)
                     throwIfToolDefinitionsRejected(response.status.value, !request.tools.isNullOrEmpty(), errorBody)
 
                     val errorMessage = openAiFailureMessage(response.status.value, errorBody)
@@ -238,6 +243,7 @@ class OpenAIAPIImpl @Inject constructor(
             }
         }.catch { e ->
             if (e !is Exception || e is CancellationException || e is dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException) throw e
+            generationTimeout(e)
             val errorMessage = when (e) {
                 is java.net.UnknownHostException -> "Network error: Unable to resolve host."
                 is java.nio.channels.UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."

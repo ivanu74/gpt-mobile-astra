@@ -2,6 +2,8 @@ package dev.chungjungsoo.gptmobile.data.network
 
 import android.util.Log
 import dev.chungjungsoo.gptmobile.data.ModelConstants
+import dev.chungjungsoo.gptmobile.data.agent.generationHttpFailure
+import dev.chungjungsoo.gptmobile.data.agent.generationTimeout
 import dev.chungjungsoo.gptmobile.data.dto.groq.request.GroqChatCompletionRequest
 import dev.chungjungsoo.gptmobile.data.dto.groq.response.GroqChatCompletionChunk
 import dev.chungjungsoo.gptmobile.data.dto.groq.response.GroqErrorDetail
@@ -48,6 +50,7 @@ class GroqAPIImpl @Inject constructor(
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     val errorBody = response.body<String>()
+                    generationHttpFailure(response.status.value)
                     throwIfToolDefinitionsRejected(response.status.value, !request.tools.isNullOrEmpty(), errorBody)
                     val errorMessage = try {
                         val errorResponse = NetworkClient.openAIJson.decodeFromString<GroqErrorResponse>(errorBody)
@@ -76,6 +79,8 @@ class GroqAPIImpl @Inject constructor(
                 val channel = response.bodyAsChannel()
                 while (!channel.isClosedForRead) {
                     val line = channel.readLine() ?: break
+
+                    if (line.isEmpty()) continue
                     if (!line.startsWith("data:")) continue
 
                     val data = line.removePrefix("data:").trim()
@@ -90,6 +95,7 @@ class GroqAPIImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException || e is dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException) throw e
+            generationTimeout(e)
             val errorMessage = when (e) {
                 is java.net.UnknownHostException -> "Network error: Unable to resolve host."
                 is java.nio.channels.UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."
