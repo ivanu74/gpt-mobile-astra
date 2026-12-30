@@ -55,7 +55,6 @@ class GoogleAPIImpl @Inject constructor(
         } ?: throw IllegalStateException("Failed to obtain Google upload URL")
 
         val responseBody = networkClient().preparePost(uploadUrl) {
-            header(GOOGLE_API_KEY_HEADER, config.token ?: "")
             header("X-Goog-Upload-Offset", "0")
             header("X-Goog-Upload-Command", "upload, finalize")
             header(HttpHeaders.ContentLength, file.length().toString())
@@ -209,7 +208,8 @@ private data class GoogleFileUploadResponse(
 @Serializable
 private data class GoogleFileMetadata(
     val name: String? = null,
-    val mimeType: String? = null,
     val uri: String? = null,
+    @kotlinx.serialization.SerialName("mime_type")
+    val mimeType: String? = null,
     val state: String? = null
 )

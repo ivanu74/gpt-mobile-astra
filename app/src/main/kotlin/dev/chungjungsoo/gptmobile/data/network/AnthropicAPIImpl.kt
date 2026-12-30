@@ -10,7 +10,6 @@ import dev.chungjungsoo.gptmobile.util.applyPlatformStreamingTimeout
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.accept
-import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.headers
@@ -54,13 +53,13 @@ class AnthropicAPIImpl @Inject constructor(
     ): UploadedProviderFile {
         val apiUrl = config.apiUrl
         val endpoint = if (apiUrl.endsWith("/")) "${apiUrl}files" else "$apiUrl/files"
-        return networkClient().preparePost(endpoint) {
+        val responseBody = networkClient().preparePost(endpoint) {
             setBody(
                 MultiPartFormDataContent(
                     formData {
                         append(
                             "file",
-                            InputProvider(File(filePath).length()) { File(filePath).inputStream().asSource().buffered() },
+                            File(filePath).readBytes(),
                             Headers.build {
                                 append(HttpHeaders.ContentType, mimeType)
                                 append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
@@ -76,7 +75,7 @@ class AnthropicAPIImpl @Inject constructor(
             }
         }.body<String>()
 
-        val uploadResponse = NetworkClient.json.decodeFromString<AnthropicFileResponse>(responseBody)
+        val uploadResponse = json.decodeFromString<AnthropicFileResponse>(responseBody)
         return UploadedProviderFile(
             id = uploadResponse.id,
             mimeType = uploadResponse.mimeType ?: mimeType,
@@ -199,5 +198,7 @@ private data class AnthropicError(
 @Serializable
 private data class AnthropicFileResponse(
     val id: String,
-    val filename: String? = null
+    val filename: String? = null,
+    @kotlinx.serialization.SerialName("mime_type")
+    val mimeType: String? = null
 )
