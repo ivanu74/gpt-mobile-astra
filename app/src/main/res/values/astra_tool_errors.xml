@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="astra_tool_errors">Agent errors</string>
-    <string name="astra_tool_errors_summary">Last 10 function validation and context compaction errors on this device. No message or tool contents.</string>
+    <string name="astra_tool_errors_summary">Up to 10 recent errors on this device: reply generation, agent limits, function validation and context compaction. No message or tool contents.</string>
     <string name="astra_tool_errors_empty">No recorded errors.</string>
     <string name="astra_tool_errors_failed">Could not read, copy or clear the log.</string>
     <string name="astra_tool_errors_copy">Copy details</string>
