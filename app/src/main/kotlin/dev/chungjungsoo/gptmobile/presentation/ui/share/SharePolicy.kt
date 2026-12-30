@@ -22,8 +22,10 @@ internal fun <T> sharePayload(text: List<String>, streams: List<T>): SharePayloa
 }
 
 internal fun externalAuthority(authority: String?, ownPackage: String): Boolean =
-    !authority.isNullOrBlank() && authority.all { it.isLetterOrDigit() || it in "._-" } &&
-        !authority.equals(ownPackage, ignoreCase = true) && !authority.startsWith("$ownPackage.", ignoreCase = true)
+    !authority.isNullOrBlank() &&
+        authority.all { it.isLetterOrDigit() || it in "._-" } &&
+        !authority.equals(ownPackage, ignoreCase = true) &&
+        !authority.startsWith("$ownPackage.", ignoreCase = true)
 
 private val imageTypes = mapOf(
     "jpg" to "image/jpeg",

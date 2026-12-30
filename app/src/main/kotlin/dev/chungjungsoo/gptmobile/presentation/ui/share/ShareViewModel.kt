@@ -112,6 +112,7 @@ internal class ShareViewModel @Inject constructor(
         work = viewModelScope.launch {
             val draft = target.ready.draft
             val attachments = chat.selectedAttachments.value
+            val original = chat.question.text.toString()
             var promoted: ShareDraft? = null
             try {
                 val profiles = withTimeoutOrNull(5000L) { chat.enabledPlatformsInApp.first { it.isNotEmpty() } }.orEmpty()
@@ -126,10 +127,18 @@ internal class ShareViewModel @Inject constructor(
                     fail(R.string.astra_share_size)
                     return@launch
                 }
+                val roomId = withTimeoutOrNull(5000L) { idleShareRoom(chat.chatRoom, chats::observeAgentRuns) }
+                if (roomId == null || !chat.acceptsShare()) {
+                    fail(R.string.astra_share_busy)
+                    return@launch
+                }
                 withContext(Dispatchers.IO) { promoted = importer.promote(draft) }
                 val item = checkNotNull(promoted)
-                val original = chat.question.text.toString()
-                if (!stillCurrent() || !chat.acceptsShare() || chat.selectedAttachments.value != attachments ||
+                if (!stillCurrent() ||
+                    chat.chatRoom.value.id != roomId ||
+                    !chat.acceptsShare() ||
+                    chat.selectedAttachments.value != attachments ||
+                    !chat.question.text.contentEquals(original) ||
                     (!confirmed && (original.isNotEmpty() || attachments.isNotEmpty()))
                 ) {
                     fail(R.string.astra_share_busy)
@@ -183,6 +192,8 @@ internal class ShareViewModel @Inject constructor(
     }
 }
 
-internal fun ChatViewModel.acceptsShare(): Boolean = !isContextBusy.value && chatContextState.value == null &&
-    messageEditSession.value == null && loadingStates.value.all { it == ChatViewModel.LoadingState.Idle } &&
+internal fun ChatViewModel.acceptsShare(): Boolean = !isContextBusy.value &&
+    chatContextState.value == null &&
+    messageEditSession.value == null &&
+    loadingStates.value.all { it == ChatViewModel.LoadingState.Idle } &&
     selectedAttachments.value.all { it.status == ChatAttachmentDraft.Status.Ready }
