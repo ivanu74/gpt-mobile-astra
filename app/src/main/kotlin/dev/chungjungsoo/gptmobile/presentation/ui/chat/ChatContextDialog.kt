@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,8 @@ internal fun ChatContextDialog(
         mutableStateOf(contextWindowTokens?.toString().orEmpty())
     }
     var resume by remember(platformName, model, resumableReplies) { mutableStateOf(resumableReplies) }
+    var requested by rememberSaveable(platformName, model) { mutableStateOf(false) }
+    val compacting = LocalManualCompaction.current || (requested && !canCompact)
     val parsedTokens = tokenInput.trim().toIntOrNull()?.takeIf { it > 0 }
     val isAutomatic = tokenInput.isBlank() && detectedContextWindowTokens != null
     val exceedsEngine = parsedTokens != null && maxContextWindowTokens != null && parsedTokens > maxContextWindowTokens
@@ -61,6 +64,7 @@ internal fun ChatContextDialog(
                 OutlinedTextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
+                    enabled = !compacting,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.chat_context_window)) },
                     placeholder = { detectedContextWindowTokens?.let { Text(it.toString()) } },
@@ -88,7 +92,7 @@ internal fun ChatContextDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .semantics(mergeDescendants = true) {}
-                            .toggleable(value = resume, role = Role.Switch, onValueChange = { resume = it }),
+                            .toggleable(value = resume, enabled = !compacting, role = Role.Switch, onValueChange = { resume = it }),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -96,21 +100,28 @@ internal fun ChatContextDialog(
                             Text(stringResource(R.string.chat_resumable_replies), style = MaterialTheme.typography.bodyLarge)
                             Text(stringResource(R.string.chat_resumable_replies_description), style = MaterialTheme.typography.bodySmall)
                         }
-                        Switch(checked = resume, onCheckedChange = null)
+                        Switch(checked = resume, onCheckedChange = null, enabled = !compacting)
                     }
                 }
-                if (canCompact) {
+                if (canCompact || compacting) {
                     TextButton(
-                        onClick = { onConfirm(parsedTokens, resume, true) },
-                        enabled = isValid
+                        onClick = {
+                            requested = true
+                            onConfirm(parsedTokens, resume, true)
+                        },
+                        enabled = isValid && !compacting
                     ) {
-                        Text(stringResource(R.string.chat_compact_now))
+                        if (compacting) {
+                            CompactionProgress()
+                        } else {
+                            Text(stringResource(R.string.chat_compact_now))
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(parsedTokens, resume, false) }, enabled = isValid) {
+            TextButton(onClick = { onConfirm(parsedTokens, resume, false) }, enabled = isValid && !compacting) {
                 Text(stringResource(R.string.save))
             }
         },
@@ -132,9 +143,8 @@ internal fun ChatContextPlatformPicker(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 platforms.forEach { platform ->
-                    TextButton(onClick = { onSelect(platform.uid) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(platform.name)
-                    }
+                    TextButton(onClick = { onSelect(platform.uid) }, modifier = Modifier.fillMaxWidth())
+                    { Text(platform.name) }
                 }
             }
         },
