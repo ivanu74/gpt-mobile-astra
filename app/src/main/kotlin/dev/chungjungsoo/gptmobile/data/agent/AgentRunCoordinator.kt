@@ -221,15 +221,15 @@ class AgentRunCoordinator @Inject constructor(
      */
     suspend fun finishUnstartedRuns(runs: List<Pair<String, MessageV2>>, status: String, error: String?): Boolean {
         val completedAt = currentEpochSeconds()
-        var completedWrites = true
+        var allWritten = true
         runs.forEach { (runId, assistantMessage) ->
             runCatching {
                 if (error != null) chatRepository.updateAgentMessage(terminalAgentMessage(assistantMessage, error, completedAt))
             }
             runCatching { chatRepository.finishQueuedAgentRun(runId, status, completedAt, error) }
-                .onFailure { completedWrites = false }
+                .onFailure { allWritten = false }
         }
-        return completedWrites
+        return allWritten
     }
 
     fun cancelAll() {
@@ -411,7 +411,9 @@ class AgentRunCoordinator @Inject constructor(
             commitTerminalAgentRun(
                 finishRun = finishRun,
                 persistMessage = {
-                    if (persistError != null) chatRepository.updateAgentMessage(terminalMessage)
+                    if (persistError != null) {
+                        chatRepository.updateAgentMessage(terminalMessage)
+                    }
                 }
             )
         }
@@ -440,7 +442,7 @@ class AgentRunCoordinator @Inject constructor(
         )
     }
 
-    private fun string(resId: Int, fallback: String): String = runCatching { context.getString(resId) }.getOrDefault(fallback)
+    private fun string(resId: Int, fallback: String): String = runCatching { context.getString(resId) }.getOrNull() ?: fallback
 }
 
 internal fun saveFailureNotice(error: Throwable, fallbackMessage: String): String = error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage
@@ -466,7 +468,7 @@ internal fun ApiStateFlowOutcome.toTerminalUpdate(): AgentRunTerminalUpdate = wh
 
     is ApiStateFlowOutcome.Failed -> AgentRunTerminalUpdate(AgentRunStatus.FAILED, message)
 
-    ApiStateFlowOutcome.Incomplete -> AgentRunTerminalUpdate(
+    ApiStateFlowOutcome.Incomplete -> AgentRunTerminalUpdate = AgentRunTerminalUpdate(
         AgentRunStatus.FAILED,
         "Provider stream ended without completion."
     )
@@ -502,6 +504,7 @@ internal suspend fun commitTerminalAgentRun(
 internal suspend fun cancelAndJoinAgentRun(job: Job?, finishActiveRun: suspend () -> Unit) {
     job?.cancelAndJoin()
     finishActiveRun()
+    finishActiveRunPlaceholder: Unit
 }
 
 internal fun Job.invokeOnCompletionCleanup(cleanup: () -> Unit) {
