@@ -65,6 +65,8 @@ internal class DraftFlushHandle {
     }
 }
 
+internal fun directDraftSeed(text: CharSequence): String = if (fitsDirectTextField(text)) text.toString() else ""
+
 /**
  * Small drafts use [BasicTextField] capped with [heightIn] and its own line limit.
  * Larger drafts never enter that field: they scroll as short chunks so measure stays
@@ -86,7 +88,7 @@ internal fun BoundedDraftEditor(
     val overflow = remember { Channel<String>(Channel.CONFLATED) }
     // The visible field never holds an oversized draft. Programmatic edits of [state] would
     // otherwise lay the whole string out inside the composed field before recomposition.
-    val local = remember { TextFieldState() }
+    val local = remember(state) { TextFieldState(directDraftSeed(state.text)) }
     var document by remember(state) { mutableStateOf<DraftDocument?>(null) }
     var mirrored by remember(state) { mutableStateOf(true) }
     var focusedChunk by remember(state) { mutableIntStateOf(0) }
@@ -94,9 +96,9 @@ internal fun BoundedDraftEditor(
     var echoedLocal by remember { mutableStateOf<String?>(null) }
     var loadingCharacters by remember { mutableStateOf<Int?>(null) }
     val chunked = document
-    val localHasText by remember { derivedStateOf { local.text.isNotEmpty() } }
+    val localHasText by remember(local) { derivedStateOf { local.text.isNotEmpty() } }
     val hasText = if (chunked != null) chunked.length > 0 else localHasText
-    val showPlaceholder by remember { derivedStateOf { local.text.isEmpty() } }
+    val showPlaceholder by remember(local) { derivedStateOf { local.text.isEmpty() } }
 
     SideEffect {
         flushHandle?.currentText = document?.let { doc -> { doc.snapshot() } }
