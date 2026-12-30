@@ -79,8 +79,6 @@ class GroqAPIImpl @Inject constructor(
                 val channel = response.bodyAsChannel()
                 while (!channel.isClosedForRead) {
                     val line = channel.readLine() ?: break
-
-                    if (line.isEmpty()) continue
                     if (!line.startsWith("data:")) continue
 
                     val data = line.removePrefix("data:").trim()

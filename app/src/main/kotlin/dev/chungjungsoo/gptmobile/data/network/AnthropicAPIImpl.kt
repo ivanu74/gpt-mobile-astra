@@ -1,5 +1,7 @@
 package dev.chungjungsoo.gptmobile.data.network
 
+import dev.chungjungsoo.gptmobile.data.agent.generationHttpFailure
+import dev.chungjungsoo.gptmobile.data.agent.generationTimeout
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.request.MessageRequest
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.response.ErrorDetail
 import dev.chungjungsoo.gptmobile.data.dto.anthropic.response.ErrorResponseChunk
@@ -8,6 +10,7 @@ import dev.chungjungsoo.gptmobile.util.applyPlatformStreamingTimeout
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.accept
+import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.headers
@@ -51,13 +54,13 @@ class AnthropicAPIImpl @Inject constructor(
     ): UploadedProviderFile {
         val apiUrl = config.apiUrl
         val endpoint = if (apiUrl.endsWith("/")) "${apiUrl}files" else "$apiUrl/files"
-        val responseBody = networkClient().preparePost(endpoint) {
+        return networkClient().preparePost(endpoint) {
             setBody(
                 MultiPartFormDataContent(
                     formData {
                         append(
                             "file",
-                            File(filePath).readBytes(),
+                            InputProvider(File(filePath).length()) { File(filePath).inputStream().asSource().buffered() },
                             Headers.build {
                                 append(HttpHeaders.ContentType, mimeType)
                                 append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
@@ -73,7 +76,7 @@ class AnthropicAPIImpl @Inject constructor(
             }
         }.body<String>()
 
-        val uploadResponse = json.decodeFromString<AnthropicFileResponse>(responseBody)
+        val uploadResponse = NetworkClient.json.decodeFromString<AnthropicFileResponse>(responseBody)
         return UploadedProviderFile(
             id = uploadResponse.id,
             mimeType = uploadResponse.mimeType ?: mimeType,
@@ -122,6 +125,7 @@ class AnthropicAPIImpl @Inject constructor(
             }.execute { response ->
                 if (!response.status.isSuccess()) {
                     val errorBody = response.body<String>()
+                    generationHttpFailure(response.status.value)
                     throwIfToolDefinitionsRejected(
                         response.status.value,
                         !messageRequest.tools.isNullOrEmpty(),
@@ -156,6 +160,7 @@ class AnthropicAPIImpl @Inject constructor(
             }
         } catch (e: Exception) {
             if (e is CancellationException || e is dev.chungjungsoo.gptmobile.data.agent.ToolDefinitionsRejectedException) throw e
+            generationTimeout(e)
             val errorMessage = when (e) {
                 is java.net.UnknownHostException -> "Network error: Unable to resolve host."
                 is java.nio.channels.UnresolvedAddressException -> "Network error: Unable to resolve address. Check your internet connection."
@@ -194,7 +199,5 @@ private data class AnthropicError(
 @Serializable
 private data class AnthropicFileResponse(
     val id: String,
-    val filename: String? = null,
-    @kotlinx.serialization.SerialName("mime_type")
-    val mimeType: String? = null
+    val filename: String? = null
 )
