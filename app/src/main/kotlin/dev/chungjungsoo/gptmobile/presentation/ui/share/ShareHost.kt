@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,8 +39,16 @@ import dev.chungjungsoo.gptmobile.presentation.common.Route
 import dev.chungjungsoo.gptmobile.presentation.ui.chat.ChatViewModel
 import dev.chungjungsoo.gptmobile.presentation.ui.home.SelectPlatformDialog
 import java.util.UUID
+import kotlinx.coroutines.flow.StateFlow
 
 private const val SHARE_TARGET = "astra.share.target"
+
+// A new back stack entry must not inherit the previous screen's RESUMED value
+// while its own transition is still running.
+@Composable
+internal fun shareScreenReady(states: StateFlow<Lifecycle.State>): Boolean = key(states) {
+    states.collectAsStateWithLifecycle().value == Lifecycle.State.RESUMED
+}
 
 @Composable
 internal fun ShareHost(nav: NavHostController, model: ShareViewModel) {
@@ -49,8 +58,7 @@ internal fun ShareHost(nav: NavHostController, model: ShareViewModel) {
     val entry = current ?: return
     val route = entry.destination.route
     if (route == Route.GET_STARTED || route == Route.MIGRATE_V2 || route?.startsWith("setup_") == true) return
-    val lifecycle by entry.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
-    if (lifecycle != Lifecycle.State.RESUMED) return
+    if (nav.currentBackStackEntry !== entry || !shareScreenReady(entry.lifecycle.currentStateFlow)) return
     val chat = if (route == Route.CHAT_ROOM) hiltViewModel<ChatViewModel>(entry) else null
     when (val displayed = state) {
         ShareState.Idle -> Unit
