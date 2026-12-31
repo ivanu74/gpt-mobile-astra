@@ -1,0 +1,9 @@
+<resources>
+    <string name="astra_context_meter">~%1$s / %2$s</string>
+    <string name="astra_context_description">Estimated input: %1$d tokens. Context window: %2$s. Open context settings.</string>
+    <string name="astra_context_input">Estimated input: %1$d tokens</string>
+    <string name="astra_context_reserve">Reserved for reply: %1$d</string>
+    <string name="astra_context_remaining">Available after reserve: ~%1$d</string>
+    <string name="astra_context_draft_full">The draft and reply reserve may not fit even without history.</string>
+    <string name="astra_context_compaction_likely">Sending may trigger automatic compaction.</string>
+</resources>

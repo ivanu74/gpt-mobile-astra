@@ -43,6 +43,12 @@ Markdown table headings and cells wrap onto multiple lines. Swipe horizontally o
 
 In chat, select **Web search** for an eligible OpenAI profile and confirm the cost notice. This setting is off by default and applies across chats using that profile. Tap again to disable it. OpenAI decides when to search and may bill separately. Search queries can reflect your messages and attachments. No separate search API key is required. External search tools and MCP assignments are independent.
 
+## Context usage
+
+While composing, `~48K / 256K` next to **Thinking** means roughly 48,000 input tokens before any new compaction, out of a 256,000-token window. `?` means the window is not known locally. Tap the meter to see the reply reserve and remaining space in context settings. With several profiles, the meter prioritizes a draft that may not fit, then the fullest known budget. Use the chat menu to inspect another profile.
+
+The estimate includes the draft, ready attachments, selected replies, valid checkpoints, instructions, assigned tools and bounded tool history. It uses local data without requesting model metadata or discovering MCP tools while you type. Document sizes and previously unseen tool schemas are rough approximations. A warning does not block sending or start compaction. Actual provider usage and the decision to compact can differ from the preview.
+
 ## Reply statistics
 
 Tap the token counts under a completed Responses reply to see cached input, reasoning output, time to first text and average output tokens per second over the entire run, including tool waits. Cached and reasoning tokens are subsets, not extra tokens.

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.agent.ActiveAgentRun
 import dev.chungjungsoo.gptmobile.data.agent.AgentRunCoordinator
 import javax.inject.Inject
+import kotlinx.coroutines.flow.flowOf
 
 @HiltViewModel
 class ManualCompactionViewModel @Inject constructor(coordinator: AgentRunCoordinator) : ViewModel() {
@@ -45,14 +47,19 @@ internal fun ChatRoute(
     onBackAction: () -> Unit,
     onNavigateToLocalModels: () -> Unit,
     chat: ChatViewModel = hiltViewModel(),
-    compaction: ManualCompactionViewModel = hiltViewModel()
+    compaction: ManualCompactionViewModel = hiltViewModel(),
+    usage: ContextUsageViewModel = hiltViewModel()
 ) {
     val room by chat.chatRoom.collectAsStateWithLifecycle()
     val runs by compaction.runs.collectAsStateWithLifecycle()
     // A new conversation gets a real ID after its first send; do not use the original route argument.
     val active = runs.values.isCompacting(room.id)
     val settings by chat.chatContextState.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalManualCompaction provides active) {
+    val estimates by remember(chat, usage, active) {
+        if (active) flowOf(emptyList()) else usage.observe(chat)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val meter = ContextMeterState(estimates, settings?.platform?.uid, chat::openChatContextSettings)
+    CompositionLocalProvider(LocalManualCompaction provides active, LocalContextMeter provides meter) {
         Column(Modifier.fillMaxSize().then(if (active) Modifier.statusBarsPadding() else Modifier)) {
             if (active && settings == null) {
                 CompactionProgress(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))

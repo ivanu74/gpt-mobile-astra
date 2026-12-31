@@ -16,7 +16,8 @@
 | Astra.5.1 | Readable Markdown tables in chat | Merged; device validation pending |
 | Astra.5.2 | Minimal diagnostics for stopped replies | Merged; HTTP and resume entries observed on device |
 | Astra.5.3 | Manual compaction progress and duplicate request prevention | Merged; device validation pending |
-| Astra.5.4 | OpenAI stream recovery across keepalives | In review; device validation pending |
+| Astra.5.4 | OpenAI stream recovery across keepalives | Merged; device validation pending |
+| Astra.5.5 | Local next-request context usage in the composer | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -42,6 +43,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #21](https://github.com/ivanu74/gpt-mobile-astra/pull/21): Wrap Markdown table headers and cells and scroll wide tables horizontally.
 - [PR #22](https://github.com/ivanu74/gpt-mobile-astra/pull/22): Record minimal local diagnostics for stopped replies.
 - [PR #23](https://github.com/ivanu74/gpt-mobile-astra/pull/23): Show manual compaction progress and prevent duplicate requests per chat.
+- [PR #24](https://github.com/ivanu74/gpt-mobile-astra/pull/24): Ignore transport keepalives when tracking OpenAI stream output and resume positions.
 
 ## Upcoming features and acceptance criteria
 
@@ -78,10 +80,14 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - **Streaming recovery.** Ignore [OpenAI background stream keepalives](https://developers.openai.com/api/docs/guides/background/#streaming-a-background-response) with or without a sequence number. Use loopback HTTP tests to verify the resume cursor, partial output flag, completion, replay protection and strict tool argument validation without live API calls.
 - **Device checks.** Try a long resumable reply and a read-only MCP task, including a brief network interruption. Check for missing or repeated output and unexpected resume errors. The cause of previous EOF and network errors on device is unconfirmed.
 
+### Astra.5.5
+
+- **Context usage.** Show estimated input and the model window next to Thinking. Keep output reserve separate, show remaining space and warn before likely compaction. Use local data only and reuse historical estimates during typing. Keep send validation and compaction policy unchanged.
+- **Device checks.** Try short and long drafts, different revisions, MCP history, attached files and a saved checkpoint. Check the meter after manual compaction, changing the window, reopening a chat and switching models. Try multiple profiles, an unknown window, large fonts and both locales. Verify that editing a draft does not contact providers or MCP servers.
+
 ## Quality of life improvements
 
 - Adjust model settings directly in chat and choose response verbosity (`verbosity`).
-- Show context window usage and warn about expensive requests before sending.
 - Save replies and individual code blocks to files.
 - Improve tables and long code blocks on small screens.
 - Choose a separate model for generating chat titles.
