@@ -37,7 +37,12 @@ internal fun mp3Duration(file: File): Long = DataInputStream(file.inputStream().
         require(header ushr 21 == 0x7ff && version != 1 && (header ushr 17) and 3 == 1)
         val mpeg1 = version == 3
         val bitrate = (if (mpeg1) mpeg1Rates else mpeg2Rates)[(header ushr 12) and 15]
-        val sampleRate = sampleRates[(header ushr 10) and 3] shr (if (mpeg1) 0 else if (version == 2) 1 else 2)
+        val rateShift = when (version) {
+            3 -> 0
+            2 -> 1
+            else -> 2
+        }
+        val sampleRate = sampleRates[(header ushr 10) and 3] shr rateShift
         require(bitrate > 0 && sampleRate > 0 && (rate == 0 || rate == sampleRate))
         rate = sampleRate
         val length = (if (mpeg1) 144000 else 72000) * bitrate / rate + ((header ushr 9) and 1)

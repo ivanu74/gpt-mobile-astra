@@ -7,14 +7,17 @@ import java.io.InputStream
 internal object AstraAudio {
     const val MIME = "audio/mpeg"
     const val MAX_BYTES = 15L * 1024 * 1024
+
     // Include the encoder delay, padding and optional seek frame of a five-minute recording.
     const val MAX_DURATION_MS = 300_250L
     private val pickerTypes = setOf(null, "", MIME, "audio/mp3", "audio/x-mp3", "audio/x-mpeg", "application/octet-stream")
 
     fun supports(platform: PlatformV2) = AstraDocuments.supports(platform) && platform.model == "gpt-6.3-astra"
 
-    fun valid(file: ChatAttachment): Boolean = file.mimeType == MIME && file.resolvedDisplayName.endsWith(".mp3", true) &&
-        file.sizeBytes in 1..MAX_BYTES && (file.durationMs ?: 0) in 1..MAX_DURATION_MS
+    fun valid(file: ChatAttachment): Boolean = file.mimeType == MIME &&
+        file.resolvedDisplayName.endsWith(".mp3", true) &&
+        file.sizeBytes in 1..MAX_BYTES &&
+        (file.durationMs ?: 0L) in 1..MAX_DURATION_MS
 
     class TooLarge : IllegalArgumentException()
     class TooLong : IllegalArgumentException()
