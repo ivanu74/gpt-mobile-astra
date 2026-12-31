@@ -201,7 +201,8 @@ interface AgentPersistenceDao {
         upsertModels(
             chatPlatformModels.map { (profileUid, model) ->
                 ChatPlatformModelV2(chatId = chatRoom.id, platformUid = profileUid, model = model)
-            }\n        )
+            }
+        )
     }
 
     @Transaction
