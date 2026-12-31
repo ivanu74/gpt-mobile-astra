@@ -28,7 +28,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #5](https://github.com/ivanu74/gpt-mobile-astra/pull/5): Fix Markdown rendering in long answers.
 - [PR #6](https://github.com/ivanu74/gpt-mobile-astra/pull/6): Add GPT-6 presets and context and output limits.
 - [PR #7](https://github.com/ivanu74/gpt-mobile-astra/pull/7): Offer five Astra reasoning levels, per-chat overrides and opt-in priority processing.
-- [PR #8](https://github.com/ivanu74/gpt-mobile-astra/pull/8): Attach PDF, Office documents and source files alongside images using the OpenAI Files and Responses APIs.
+- [PR #8](https://github.com/ivanu74/gpt-mobile-astra/pull/8): Attach PDF, Word, Excel, PowerPoint, text and source files alongside images using the OpenAI Files and Responses APIs.
 - [PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9): Offer opt-in OpenAI Web Search with progress, clickable citations and saved sources alongside external search and MCP tools.
 - [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned service tier and context size, deduplicate hosted searches and distinguish unknown costs from zero.
 - [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
@@ -65,7 +65,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 ### Astra.5.1
 
-- **Markdown tables.** Check wrapping in headers and data cells, row dividers and horizontal scrolling. Reopen a saved two-column reply and try a wide table, large fonts, inline formatting and streaming. Keep the existing long-message limits. Preserving table structure across separate Markdown slices is a follow-up.
+- **Markdown tables.** Check wrapping in headers and data cells, row dividers, top alignment and horizontal scrolling. Reopen a saved two-column reply and try a wide table, large fonts, inline formatting and streaming. Keep the existing long-message limits. Preserving table structure across separate Markdown slices is a follow-up.
 
 ### Astra.5.2
 
