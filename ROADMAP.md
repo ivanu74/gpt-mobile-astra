@@ -15,7 +15,8 @@
 | Astra.5 | Android sharing, About screen, voice messages and audio files | About and single-file sharing merged; sharing a link to a new chat checked on device |
 | Astra.5.1 | Readable Markdown tables in chat | Merged; device validation pending |
 | Astra.5.2 | Minimal diagnostics for stopped replies | Merged; HTTP and resume entries observed on device |
-| Astra.5.3 | Manual compaction progress and duplicate request prevention | In review; device validation pending |
+| Astra.5.3 | Manual compaction progress and duplicate request prevention | Merged; device validation pending |
+| Astra.5.4 | OpenAI stream recovery across keepalives | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -40,6 +41,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #20](https://github.com/ivanu74/gpt-mobile-astra/pull/20): Receive text, links and one shared file at a time in editable drafts.
 - [PR #21](https://github.com/ivanu74/gpt-mobile-astra/pull/21): Wrap Markdown table headers and cells and scroll wide tables horizontally.
 - [PR #22](https://github.com/ivanu74/gpt-mobile-astra/pull/22): Record minimal local diagnostics for stopped replies.
+- [PR #23](https://github.com/ivanu74/gpt-mobile-astra/pull/23): Show manual compaction progress and prevent duplicate requests per chat.
 
 ## Upcoming features and acceptance criteria
 
@@ -70,6 +72,11 @@ Merged means the code is in `main`, not that a signed build has passed device te
 ### Astra.5.3
 
 - **Manual compaction.** Verify immediate feedback and a single operation per chat across rapid taps, multiple profiles, rotation, backgrounding and reopening the chat. Check that other chats remain usable and that stopping, failure and completion clear the indicator. Verify saved history, existing checkpoints, automatic compaction and follow-up replies. Test English and Russian on device.
+
+### Astra.5.4
+
+- **Streaming recovery.** Ignore [OpenAI background stream keepalives](https://developers.openai.com/api/docs/guides/background/#streaming-a-background-response) with or without a sequence number. Use loopback HTTP tests to verify the resume cursor, partial output flag, completion, replay protection and strict tool argument validation without live API calls.
+- **Device checks.** Try a long resumable reply and a read-only MCP task, including a brief network interruption. Check for missing or repeated output and unexpected resume errors. The cause of previous EOF and network errors on device is unconfirmed.
 
 ## Quality of life improvements
 

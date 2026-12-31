@@ -307,6 +307,8 @@ private fun parseEvent(data: String): ParsedEvent? {
     val obj = runCatching { NetworkClient.openAIJson.parseToJsonElement(data).jsonObject }.getOrNull()
         ?: return ParsedEvent(null, null, null, UnknownEvent)
     val type = obj["type"]?.jsonPrimitive?.contentOrNull
+    // Keepalives count traffic on this connection, not stored events in the response.
+    if (type == "keepalive") return null
     val sequence = obj["sequence_number"]?.jsonPrimitive?.intOrNull
     val responseId = obj["response"]?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull
     val event = runCatching {
