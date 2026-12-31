@@ -30,6 +30,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.agent.ActiveAgentRun
 import dev.chungjungsoo.gptmobile.data.agent.AgentRunCoordinator
+import dev.chungjungsoo.gptmobile.data.model.AstraAudio
 import javax.inject.Inject
 import kotlinx.coroutines.flow.flowOf
 
@@ -59,7 +60,12 @@ internal fun ChatRoute(
         if (active) flowOf(emptyList()) else usage.observe(chat)
     }.collectAsStateWithLifecycle(initialValue = emptyList())
     val meter = ContextMeterState(estimates, settings?.platform?.uid, chat::openChatContextSettings)
-    CompositionLocalProvider(LocalManualCompaction provides active, LocalContextMeter provides meter) {
+    val profiles by chat.enabledPlatformsInApp.collectAsStateWithLifecycle()
+    val models by chat.chatPlatformModels.collectAsStateWithLifecycle()
+    val audio = chat.enabledPlatformsInChat.isNotEmpty() && chat.enabledPlatformsInChat.all { uid ->
+        profiles.firstOrNull { it.uid == uid }?.let { AstraAudio.supports(resolvePlatformModel(it, models)) } == true
+    }
+    CompositionLocalProvider(LocalManualCompaction provides active, LocalContextMeter provides meter, LocalAudioSupported provides audio) {
         Column(Modifier.fillMaxSize().then(if (active) Modifier.statusBarsPadding() else Modifier)) {
             if (active && settings == null) {
                 CompactionProgress(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
