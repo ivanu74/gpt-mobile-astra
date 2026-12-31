@@ -2,15 +2,17 @@ package dev.chungjungsoo.gptmobile.data.agent
 
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
@@ -23,11 +25,19 @@ data class AgentRunLimits(
     val maxToolOutputBytes: Int = 256 * 1024
 )
 
+fun interface ToolCompletion {
+    suspend fun save(result: AgentToolResult)
+}
+
 class AgentRunner(
     private val limits: AgentRunLimits = AgentRunLimits(),
     private val afterCompleteExchange: (suspend (List<AgentToolExchange>) -> List<AgentToolExchange>)? = null
 ) {
-    fun run(session: AgentProviderSession, tools: List<AgentTool>): Flow<AgentRunEvent> = flow {
+    fun run(
+        session: AgentProviderSession,
+        tools: List<AgentTool>,
+        onToolStart: (suspend (ProviderEvent.ToolCall) -> ToolCompletion)? = null
+    ): Flow<AgentRunEvent> = flow {
         val diagnostic = currentCoroutineContext()[AgentDiagnostic]
         val toolByName = tools.associateBy { it.definition.name }
         var executableToolByName = toolByName
@@ -117,22 +127,9 @@ class AgentRunner(
                     return@withTimeoutOrNull
                 }
 
-                calls.forEach { emit(AgentRunEvent.ToolStarted(it)) }
                 toolMayHaveExecuted = true
-                val semaphore = Semaphore(limits.maxConcurrentTools)
-                val results = coroutineScope {
-                    calls.map { call ->
-                        async {
-                            semaphore.withPermit {
-                                executeBounded(call, executableToolByName[call.name])
-                            }
-                        }
-                    }.awaitAll()
-                }
+                val results = executeRound(calls, executableToolByName, onToolStart) { emit(it) }
                 toolCallCount += calls.size
-                calls.zip(results).forEach { (call, result) ->
-                    emit(AgentRunEvent.ToolFinished(call, result))
-                }
                 exchanges += AgentToolExchange(calls, results)
                 afterCompleteExchange?.let { rewrite ->
                     val rewritten = rewrite(exchanges.toList())
@@ -146,6 +143,42 @@ class AgentRunner(
             diagnostic?.stop(AgentStop.AGENT_RUN_TIMEOUT, limits.runTimeoutMillis)
             emit(failed("Agent run timed out after ${limits.runTimeoutMillis} ms."))
         }
+    }
+
+    private suspend fun executeRound(
+        calls: List<ProviderEvent.ToolCall>,
+        tools: Map<String, AgentTool>,
+        onToolStart: (suspend (ProviderEvent.ToolCall) -> ToolCompletion)?,
+        publish: suspend (AgentRunEvent) -> Unit
+    ): List<AgentToolResult> = coroutineScope {
+        require(limits.maxConcurrentTools > 0)
+        val results = arrayOfNulls<AgentToolResult>(calls.size)
+        val active = mutableMapOf<Int, Deferred<AgentToolResult>>()
+        var next = 0
+        // Only the parent admits calls and publishes Flow events. Workers own their individual trace rows.
+        while (next < calls.size || active.isNotEmpty()) {
+            while (next < calls.size && active.size < limits.maxConcurrentTools) {
+                ensureActive()
+                val index = next++
+                val call = calls[index]
+                val completion = onToolStart?.invoke(call)
+                publish(AgentRunEvent.ToolStarted(call))
+                active[index] = async {
+                    ensureActive()
+                    val result = executeBounded(call, tools[call.name])
+                    // Protect only the local commit of an already returned result, never the tool itself.
+                    if (completion != null) withContext(NonCancellable) { completion.save(result) }
+                    result
+                }
+            }
+            val (index, result) = select<Pair<Int, AgentToolResult>> {
+                active.forEach { (index, task) -> task.onAwait { index to it } }
+            }
+            active.remove(index)
+            results[index] = result
+            publish(AgentRunEvent.ToolFinished(calls[index], result))
+        }
+        results.requireNoNulls().toList()
     }
 
     private suspend fun executeBounded(
