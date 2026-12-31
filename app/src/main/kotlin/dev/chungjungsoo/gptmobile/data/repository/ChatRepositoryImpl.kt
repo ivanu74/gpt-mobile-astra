@@ -150,6 +150,10 @@ class ChatRepositoryImpl @Inject constructor(
             R.string.local_platform_waiting_for_engine,
             LiteRtLmAdapter.DEFAULT_WAITING_FOR_ENGINE
         ),
+        tooManyImagesNotice = contextString(
+            R.string.local_platform_too_many_images,
+            LiteRtLmAdapter.DEFAULT_TOO_MANY_IMAGES
+        ),
         loadingModelNotice = contextString(
             R.string.local_platform_loading_model,
             LiteRtLmAdapter.DEFAULT_LOADING_MODEL
@@ -161,6 +165,10 @@ class ChatRepositoryImpl @Inject constructor(
         npuUnavailableNotice = contextString(
             R.string.local_platform_npu_unavailable_cpu,
             LiteRtLmAdapter.DEFAULT_NPU_UNAVAILABLE
+        ),
+        engineLoadFailedError = contextString(
+            R.string.local_platform_engine_load_failed,
+            LiteRtLmAdapter.DEFAULT_ENGINE_LOAD_FAILED
         ),
         modelCatalogRepository = modelCatalogRepository,
         deviceSocModel = deviceSocModel,
@@ -474,14 +482,14 @@ class ChatRepositoryImpl @Inject constructor(
         val titleMatches = chatRoomV2Dao.searchChatRoomsByTitle(query)
 
         // Search by message content and get chat IDs
-        val messageMatches = messageV2Dao.searchMessagesByContent(query)
+        val messageMatchChatIds = messageV2Dao.searchMessagesByContent(query)
 
-        // Get all chat rooms and filter by matching chat IDs
-        val chatRooms = chatRoomV2Dao.getChatRooms()
-        val messageMatchedChatRooms = chatRooms.filter { it.id in messageMatches }
+        // Get all chat rooms and filter by message match IDs
+        val allChatRooms = chatRoomV2Dao.getChatRooms()
+        val messageMatches = allChatRooms.filter { it.id in messageMatchChatIds }
 
         // Combine results and remove duplicates, maintaining order by updatedAt
-        return (titleMatches + messageMatchedChatRooms)
+        return (titleMatches + messageMatches)
             .distinctBy { it.id }
             .sortedByDescending { it.updatedAt }
     }
@@ -556,18 +564,19 @@ class ChatRepositoryImpl @Inject constructor(
 
         val chatList = fetchChatList()
         val platforms = settingRepository.fetchPlatformV2s()
+        val apiTypeMap = mutableMapOf<ApiType, String>()
+        val modelByPlatformUid = mutableMapOf<String, String>()
 
-        val platformMap = platforms.associateBy { platform ->
+        platforms.forEach { platform ->
+            modelByPlatformUid[platform.uid] = platform.model
             when (platform.name) {
-                "OpenAI" -> ApiType.OPENAI
-                "Anthropic" -> ApiType.ANTHROPIC
-                "Google" -> ApiType.GOOGLE
-                "Groq" -> ApiType.GROQ
-                "Ollama" -> ApiType.OLLAMA
-                "OpenRouter" -> ApiType.OPENROUTER
-                else -> null
+                "OpenAI" -> apiTypeMap[ApiType.OPENAI] = platform.uid
+                "Anthropic" -> apiTypeMap[ApiType.ANTHROPIC] = platform.uid
+                "Google" -> apiTypeMap[ApiType.GOOGLE] = platform.uid
+                "Groq" -> apiTypeMap[ApiType.GROQ] = platform.uid
+                "Ollama" -> apiTypeMap[ApiType.OLLAMA] = platform.uid
             }
-        }.mapValues { it.value.uid }
+        }
 
         chatList.forEach { chatRoom ->
             val messages = messageDao.loadMessages(chatRoom.id).map { m ->
@@ -578,19 +587,19 @@ class ChatRepositoryImpl @Inject constructor(
                     attachments = listOf(),
                     revisions = listOf(),
                     linkedMessageId = m.linkedMessageId,
-                    platformType = m.platformType?.let { platformMap[it] },
+                    platformType = m.platformType?.let { apiTypeMap[it] },
                     createdAt = m.createdAt
                 )
             }
 
-            val enabledPlatformUids = chatRoom.enabledPlatform.mapNotNull { apiType -> platformMap[apiType] }
+            val enabledPlatformUids = chatRoom.enabledPlatform.mapNotNull { apiTypeMap[it] }.filter { it.isNotBlank() }
             chatRoomV2Dao.addChatRoom(
                 ChatRoomV2(
                     id = chatRoom.id,
                     title = chatRoom.title,
                     enabledPlatform = enabledPlatformUids,
                     createdAt = chatRoom.createdAt,
-                    updatedAt = chatRoom.updatedAt
+                    updatedAt = chatRoom.createdAt
                 )
             )
 
@@ -598,9 +607,7 @@ class ChatRepositoryImpl @Inject constructor(
                 ChatPlatformModelV2(
                     chatId = chatRoom.id,
                     platformUid = platformUid,
-                    model = platformMap.entries.firstOrNull { it.value == platformUid }?.let { entry ->
-                        platforms.firstOrNull { it.uid == entry.value }?.model
-                    } ?: ""
+                    model = modelByPlatformUid[platformUid] ?: ""
                 )
             }
 
@@ -612,7 +619,7 @@ class ChatRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun generateDefaultChatTitle(messages: List<MessageV2>): String? = messages.sortedBy { it.createdAt }.firstOrNull { it.platformType == null }?.content?.replace('\n', ' ')?.take(50)
+    override suspend fun generateDefaultChatTitle(messages: List<MessageV2>): String? = messages.sortedBy { it.createdAt }.firstOrNull { it.platformType == null }?.content?.replace('\n', ' ')?.take(50)
 
     override suspend fun updateChatTitle(chatRoom: ChatRoomV2, title: String) {
         chatRoomV2Dao.editChatRoom(chatRoom.copy(title = title.replace('\n', ' ').take(50)))
@@ -629,10 +636,15 @@ class ChatRepositoryImpl @Inject constructor(
             val chatId = chatRoomV2Dao.addChatRoom(chatRoom)
             val updatedMessages = messages.map { it.copy(chatId = chatId.toInt()) }
             messageV2Dao.addMessages(*updatedMessages.toTypedArray())
-            saveChatPlatformModels(chatId.toInt(), chatPlatformModels)
-            updateChatTitle(chatRoom.copy(id = chatId.toInt()), updatedMessages[0].content)
+            saveChatPlatformModels(
+                chatId = chatId.toInt(),
+                models = chatPlatformModels.filterKeys { it in chatRoom.enabledPlatform }
+            )
 
-            return chatRoom.copy(id = chatId.toInt(), title = updatedMessages[0].content.replace('\n', ' ').take(50))
+            val savedChatRoom = chatRoom.copy(id = chatId.toInt())
+            updateChatTitle(savedChatRoom, updatedMessages[0].content)
+
+            return savedChatRoom.copy(title = updatedMessages[0].content.replace('\n', ' ').take(50))
         }
 
         agentPersistenceDao.saveChatSnapshot(
@@ -645,7 +657,7 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun duplicateChatV2(chatRoom: ChatRoomV2): ChatRoomV2 {
-        val duplicatedTitle = "${chatRoom.title} (copy)"
+        val duplicatedTitle = "${chatRoom.title} (copy)".take(50)
         val timestamp = System.currentTimeMillis() / 1000
         val duplicate = agentPersistenceDao.duplicateChatWithHistory(
             sourceChatId = chatRoom.id,
@@ -787,9 +799,9 @@ class ChatRepositoryImpl @Inject constructor(
     private fun CompactionOutcome.toResult(): CompactionResult = when (this) {
         is CompactionOutcome.Ready -> CompactionResult(CompactionStatus.UNCHANGED, contextString(R.string.astra_compact_unchanged, "Nothing to compact."), prepared)
         is CompactionOutcome.Compacted -> CompactionResult(CompactionStatus.SUCCESS, contextString(R.string.astra_compact_done, "Conversation compacted."), prepared, checkpoint)
+        is CompactionOutcome.NeedsCapacity -> CompactionResult(CompactionStatus.NEEDS_CAPACITY, contextWindowRequiredMessage())
         is CompactionOutcome.Failed -> CompactionResult(CompactionStatus.FAILED, compactionError(message), checkpoint = preservedCheckpoint)
         is CompactionOutcome.InputTooLarge -> CompactionResult(CompactionStatus.INPUT_TOO_LARGE, contextString(R.string.astra_compact_input, message))
-        is CompactionOutcome.NeedsCapacity -> CompactionResult(CompactionStatus.NEEDS_CAPACITY, contextWindowRequiredMessage())
     }
 
     private fun compactionError(code: String): String = if (code == CompactProblem.CONTEXT_OVERFLOW.name) {
@@ -808,7 +820,9 @@ class ChatRepositoryImpl @Inject constructor(
             ?.firstOrNull { saved -> saved.uid == platform.uid }
             ?: return
         if (platform.model in current.effortUnsupportedModels) return
-        settingRepository.updatePlatformV2(current.copy(effortUnsupportedModels = (current.effortUnsupportedModels + platform.model).distinct()))
+        settingRepository.updatePlatformV2(
+            current.copy(effortUnsupportedModels = (current.effortUnsupportedModels + platform.model).distinct())
+        )
     }
 }
 
