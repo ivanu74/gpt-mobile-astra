@@ -9,7 +9,8 @@ data class ProviderRequestConfig(
     val resumableReplies: Boolean = false,
     val onUnconfirmedRemoteCancellation: (suspend (responseId: String) -> Unit)? = null,
     // Mistral Chat Completions uses a string image_url and may stream thinking as content chunks.
-    val mistralChatCompletions: Boolean = false
+    val mistralChatCompletions: Boolean = false,
+    val requireConfirmedMissingFile: Boolean = false
 )
 
 internal fun throwIfToolDefinitionsRejected(
@@ -22,7 +23,6 @@ internal fun throwIfToolDefinitionsRejected(
         "does not support tools",
         "doesn't support tools",
         "tools are not supported",
-        "tools not supported",
         "tool use is not supported",
         "tool calling is not supported",
         "unsupported parameter: 'tools'",

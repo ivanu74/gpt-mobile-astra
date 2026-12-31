@@ -11,6 +11,7 @@ import dev.chungjungsoo.gptmobile.data.dto.openai.response.ErrorDetail
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponseErrorEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponsesStreamEvent
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.UnknownEvent
+import dev.chungjungsoo.gptmobile.data.model.AstraAudio
 import dev.chungjungsoo.gptmobile.util.applyPlatformStreamingTimeout
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -59,6 +60,10 @@ class OpenAIAPIImpl @Inject constructor(
                 MultiPartFormDataContent(
                     formData {
                         append("purpose", "user_data")
+                        if (mimeType == AstraAudio.MIME) {
+                            append("expires_after[anchor]", "created_at")
+                            append("expires_after[seconds]", "86400")
+                        }
                         append(
                             "file",
                             InputProvider(File(filePath).length()) { File(filePath).inputStream().asSource().buffered() },
@@ -95,9 +100,13 @@ class OpenAIAPIImpl @Inject constructor(
             networkClient().prepareGet(endpoint) {
                 config.token?.let { bearerAuth(it) }
             }.execute { response ->
+                if (config.requireConfirmedMissingFile && !response.status.isSuccess() && response.status.value != 404) {
+                    error("Could not verify file availability (HTTP ${response.status.value}).")
+                }
                 response.status.isSuccess()
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            if (failure is CancellationException || config.requireConfirmedMissingFile) throw failure
             false
         }
     }
@@ -225,19 +234,19 @@ class OpenAIAPIImpl @Inject constructor(
 
                 // Success - read SSE stream
                 val channel = response.bodyAsChannel()
-                while (!channel.isClosedForRead) {
+                while (true) {
                     val line = channel.readLine() ?: break
 
                     if (line.startsWith("data: ")) {
                         val data = line.removePrefix("data: ").trim()
                         if (data == "[DONE]") break
 
-                        val streamEvent = try {
+                        val chunk = try {
                             NetworkClient.openAIJson.decodeFromString<ResponsesStreamEvent>(data)
                         } catch (_: SerializationException) {
                             UnknownEvent
                         }
-                        emit(streamEvent)
+                        emit(chunk)
                     }
                 }
             }
