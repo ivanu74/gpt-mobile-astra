@@ -1,0 +1,10 @@
+<resources>
+    <string name="astra_attach_audio_document">Attach a document or MP3</string>
+    <string name="astra_remove_audio">Remove recording %1$s</string>
+    <string name="astra_audio_this_turn">Audio for this reply only</string>
+    <string name="astra_audio_invalid">Cannot read this MP3. Choose a valid MP3 recording.</string>
+    <string name="astra_audio_profile">Audio requires GPT-6.3 Astra on the official OpenAI API for every selected profile.</string>
+    <string name="astra_audio_count">Attach only one MP3 per message.</string>
+    <string name="astra_audio_duration">Choose a recording up to 5 minutes long.</string>
+    <string name="astra_audio_size">MP3 files must be at most 15 MiB. All attachments together must be under 50 MB.</string>
+</resources>

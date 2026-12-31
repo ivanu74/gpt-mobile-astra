@@ -76,6 +76,14 @@ Files must be nonempty. For requests containing documents, attachments must tota
 
 When you send a document, Astra uploads a copy to the OpenAI Files API and passes its file ID to the Responses API. Removing a local copy does not delete a file already uploaded to OpenAI.
 
+## Attach an MP3
+
+Select `gpt-6.3-astra` on the official OpenAI API for every profile in the chat. Tap the **document icon**, choose one MP3 and check its name, duration and size. You can remove it before sending. Astra accepts up to **5 minutes and 15 MiB** per message; the combined attachment limit above still applies. Use the picker, not Android Share. There is no microphone, playback or separate transcription service.
+
+- **This reply only.** Astra keeps the recording locally with the message. The model can use it across tool rounds in that reply. Later messages and manual compaction can use the text of the exchange but do not automatically include the recording. Attach it again to ask about the sound. Retrying the original message can send the audio again.
+- **When you send**, Astra uses the Files API and passes the file ID as [audio input](https://developers.openai.com/api/docs/guides/audio-understanding/) to the Responses API. Astra requests expiration 24 hours after upload. This applies to the uploaded file, not the local copy or the provider's separate response retention policy.
+- **Usage and cost.** The meter estimates around 600 context tokens per minute of audio. This is not a billing estimate. Audio and additional rounds may incur charges; Astra keeps reported usage but omits the USD estimate for replies with audio.
+
 ## Other features
 
 - Customize the system prompt and sampling settings where supported.

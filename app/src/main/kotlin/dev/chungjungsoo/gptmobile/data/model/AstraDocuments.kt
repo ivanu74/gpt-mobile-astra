@@ -28,10 +28,16 @@ internal object AstraDocuments {
     fun supports(platform: PlatformV2): Boolean = platform.compatibleType == ClientType.OPENAI &&
         ModelConstants.isOfficialOpenAiApiUrl(platform.apiUrl)
 
-    fun isDocument(attachment: ChatAttachment): Boolean =
-        !attachment.mimeType.startsWith("image/", ignoreCase = true) && mimeType(attachment.resolvedDisplayName) != null
+    // Audio shares the document picker, card and Files API, but not the document import allowlist (Android Share).
+    fun isDocument(attachment: ChatAttachment): Boolean = AstraAudio.valid(attachment) ||
+        (!attachment.mimeType.startsWith("image/", ignoreCase = true) && mimeType(attachment.resolvedDisplayName) != null)
 
     fun validateRequest(attachments: List<ChatAttachment>, platform: PlatformV2) {
+        val audio = attachments.filter { it.isAudio }
+        if (audio.isNotEmpty()) {
+            check(audio.size == 1 && AstraAudio.valid(audio.single())) { "Attach one valid MP3 of up to five minutes and 15 MiB." }
+            check(AstraAudio.supports(platform)) { "Audio requires GPT-6.3 Astra on the official OpenAI API." }
+        }
         if (attachments.none(::isDocument)) return
         check(supports(platform)) { "Documents require the official OpenAI endpoint." }
         var remaining = MAX_BYTES

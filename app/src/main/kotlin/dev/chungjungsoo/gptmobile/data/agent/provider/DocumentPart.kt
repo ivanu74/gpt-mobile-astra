@@ -9,5 +9,5 @@ internal fun ChatAttachment.documentPart(platformUid: String): ResponseContentPa
     check(ref != null && ref.remoteType == AttachmentRemoteType.OPENAI_FILE && ref.remoteId.isNotBlank()) {
         "Document has no OpenAI file reference for this profile"
     }
-    return ResponseContentPart(type = "input_file", fileId = ref.remoteId)
+    return ResponseContentPart(type = if (isAudio) "input_audio" else "input_file", fileId = ref.remoteId)
 }

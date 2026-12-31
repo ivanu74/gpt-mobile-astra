@@ -1,0 +1,10 @@
+<resources>
+    <string name="astra_attach_audio_document">Прикрепить документ или MP3</string>
+    <string name="astra_remove_audio">Убрать запись %1$s</string>
+    <string name="astra_audio_this_turn">Аудио только для этого ответа</string>
+    <string name="astra_audio_invalid">Не удалось прочитать MP3. Выберите исправный MP3-файл.</string>
+    <string name="astra_audio_profile">Для аудио во всех выбранных профилях нужна GPT-6.3 Astra через официальный API OpenAI.</string>
+    <string name="astra_audio_count">К сообщению можно прикрепить только один MP3-файл.</string>
+    <string name="astra_audio_duration">Выберите запись длительностью до 5 минут.</string>
+    <string name="astra_audio_size">Размер MP3 — не более 15 МиБ. Общий размер вложений должен быть меньше 50 МБ.</string>
+</resources>

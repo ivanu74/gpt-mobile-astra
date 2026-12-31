@@ -111,6 +111,7 @@ object ChatRepositoryModule {
             webSearchStore,
             agentLimitStore,
             toolErrorLog
-        )
+        ),
+        context
     )
 }

@@ -18,7 +18,8 @@
 | Astra.5.3 | Manual compaction progress and duplicate request prevention | Merged; device validation pending |
 | Astra.5.4 | OpenAI stream recovery across keepalives | Merged; device validation pending |
 | Astra.5.5 | Local next-request context usage in the composer | Merged; device validation pending |
-| Astra.5.5.1 | Tool queue and per-call result persistence | In review; device validation pending |
+| Astra.5.5.1 | Tool queue and per-call result persistence | Merged; device validation pending |
+| Astra.5.6 | Native MP3 attachments for the current GPT-6.3 Astra reply | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -46,6 +47,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #23](https://github.com/ivanu74/gpt-mobile-astra/pull/23): Show manual compaction progress and prevent duplicate requests per chat.
 - [PR #24](https://github.com/ivanu74/gpt-mobile-astra/pull/24): Ignore transport keepalives when tracking OpenAI stream output and resume positions.
 - [PR #25](https://github.com/ivanu74/gpt-mobile-astra/pull/25): Show estimated next-request context usage beside Thinking.
+- [PR #26](https://github.com/ivanu74/gpt-mobile-astra/pull/26): Show queued and active tools separately and persist each result as it arrives.
 
 ## Upcoming features and acceptance criteria
 
@@ -63,7 +65,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 - **About (merged).** Verify copying the version, opening links and viewing third-party notices on a device.
 - **Android Share (merged).** Sharing a link to a new chat worked on device. Verify images, documents, captions, current and recent chats, draft confirmation and manual sending. Test cold and warm launches, rotation, cancellation, multiple-file rejection, repeated shares, invalid grants, mixed profiles and OAuth on a device. Check saved and duplicated attachments after restart.
-- **Voice and audio.** Record or select audio, allow preview and removal, and explain permission denial and unsupported formats. Only upload after confirmation.
+- **Voice and audio.** MP3 selection is tracked in Astra.5.6. Recording and playback are out of scope for that milestone.
 
 ### Astra.5.1
 
@@ -91,6 +93,11 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 - **Tool execution.** Distinguish queued calls from running calls. Record each returned result before reusing its slot. Keep results in request order for the provider and compaction, even when calls finish out of order. Do not change provider request parameters.
 - **Device checks.** With concurrency set to one, try a batch of four read-only MCP calls. Check the counts in English and Russian. Stop during the second call and reopen the chat: the first result should remain available, with no stale active calls. Repeat with a higher limit and verify that faster results appear without waiting for slower ones.
+
+### Astra.5.6
+
+- **Audio attachments.** Accept one MP3 up to five minutes and 15 MiB via the document picker for official OpenAI `gpt-6.3-astra` profiles. Validate the file and selected profiles before upload. Request 24-hour file expiry. Count audio by duration for the current reply only. Preserve it locally and on live continuation, not in later requests or manual compaction. Do not change models or add transcription, playback, microphone access or audio sharing.
+- **Device checks.** Try a two-to-five-minute Greek dialogue, VBR and tagged MP3s, invalid files, mixed profiles and a draft with a document. Check removal, context changes, both locales, sending, usage, streaming recovery, follow-up questions, manual compaction and the saved card after reopening. Verify old documents and images still work.
 
 ## Quality of life improvements
 

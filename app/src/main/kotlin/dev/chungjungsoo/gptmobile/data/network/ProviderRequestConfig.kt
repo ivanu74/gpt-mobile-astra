@@ -9,7 +9,8 @@ data class ProviderRequestConfig(
     val resumableReplies: Boolean = false,
     val onUnconfirmedRemoteCancellation: (suspend (responseId: String) -> Unit)? = null,
     // Mistral Chat Completions uses a string image_url and may stream thinking as content chunks.
-    val mistralChatCompletions: Boolean = false
+    val mistralChatCompletions: Boolean = false,
+    val requireConfirmedMissingFile: Boolean = false
 )
 
 internal fun throwIfToolDefinitionsRejected(
