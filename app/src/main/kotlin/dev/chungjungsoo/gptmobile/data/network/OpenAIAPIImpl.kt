@@ -234,19 +234,19 @@ class OpenAIAPIImpl @Inject constructor(
 
                 // Success - read SSE stream
                 val channel = response.bodyAsChannel()
-                while (true) {
+                while (!channel.isClosedForRead) {
                     val line = channel.readLine() ?: break
 
                     if (line.startsWith("data: ")) {
                         val data = line.removePrefix("data: ").trim()
                         if (data == "[DONE]") break
 
-                        val chunk = try {
+                        val streamEvent = try {
                             NetworkClient.openAIJson.decodeFromString<ResponsesStreamEvent>(data)
                         } catch (_: SerializationException) {
                             UnknownEvent
                         }
-                        emit(chunk)
+                        emit(streamEvent)
                     }
                 }
             }
@@ -285,8 +285,8 @@ class OpenAIAPIImpl @Inject constructor(
             setBody(NetworkClient.openAIJson.encodeToString(request))
             config.token?.let { bearerAuth(it) }
         }.execute { response ->
-            if (!response.status.isSuccess()) throw CompactResponseFailure(response.status.value)
             val responseBody = response.body<String>()
+            if (!response.status.isSuccess()) throw CompactResponseFailure(response.status.value)
             try {
                 NetworkClient.openAIJson.decodeFromString<CompactResponsesResult>(responseBody)
             } catch (_: SerializationException) {

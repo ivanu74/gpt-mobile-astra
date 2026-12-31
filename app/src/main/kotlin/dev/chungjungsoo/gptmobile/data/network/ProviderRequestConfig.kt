@@ -23,6 +23,7 @@ internal fun throwIfToolDefinitionsRejected(
         "does not support tools",
         "doesn't support tools",
         "tools are not supported",
+        "tools not supported",
         "tool use is not supported",
         "tool calling is not supported",
         "unsupported parameter: 'tools'",
