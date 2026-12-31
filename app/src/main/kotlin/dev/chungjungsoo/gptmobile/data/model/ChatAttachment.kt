@@ -13,10 +13,12 @@ data class ChatAttachment(
     val width: Int? = null,
     val height: Int? = null,
     val wasResized: Boolean = false,
-    val providerRefs: List<AttachmentProviderRef> = emptyList()
+    val providerRefs: List<AttachmentProviderRef> = emptyList(),
+    val durationMs: Long? = null
 ) {
     val filePathForDisplay: String = preparedFilePath.ifBlank { localFilePath }
     val resolvedDisplayName: String = displayName.ifBlank { File(filePathForDisplay).name }
+    val isAudio: Boolean get() = mimeType.startsWith("audio/", ignoreCase = true)
 
     fun providerRefFor(platformUid: String): AttachmentProviderRef? = providerRefs.firstOrNull { it.platformUid == platformUid }
 
