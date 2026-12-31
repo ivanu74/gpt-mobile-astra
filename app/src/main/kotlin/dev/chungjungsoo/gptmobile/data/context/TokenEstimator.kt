@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 
 internal fun Long.tokenCount(): Int = coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
@@ -24,14 +25,32 @@ object TokenEstimator {
         return ((bytes + 3) / 4).tokenCount()
     }
 
-    fun estimateTurn(turn: ConversationTurn): Int {
+    fun estimateTurn(turn: ConversationTurn): Int = turnTokens(turn, ::estimateAttachment)
+
+    // File size is a hint, not a safe reason to reject a send or trigger paid compaction.
+    internal fun previewTurn(turn: ConversationTurn): Int = turnTokens(turn, ::previewAttachment)
+
+    private fun turnTokens(turn: ConversationTurn, attachmentTokens: (ChatAttachment) -> Long): Int {
         val user = turn.userMessage
         val assistant = turn.assistantMessage
-        var total = 8L + estimateText(user.content) + user.attachments.sumOf(::estimateAttachment)
+        var total = 8L + estimateText(user.content) + user.attachments.sumOf(attachmentTokens)
         if (assistant != null) {
-            total += 8L + estimateText(assistant.content) + assistant.attachments.sumOf(::estimateAttachment)
+            total += 8L + estimateText(assistant.content) + assistant.attachments.sumOf(attachmentTokens)
         }
         return total.tokenCount()
+    }
+
+    private fun previewAttachment(attachment: ChatAttachment): Long {
+        if (!AstraDocuments.isDocument(attachment) || attachment.sizeBytes <= 0) return estimateAttachment(attachment)
+        val name = attachment.resolvedDisplayName
+        val bytes = attachment.sizeBytes.coerceAtMost(AstraDocuments.MAX_BYTES)
+        val content = when (name.substringAfterLast('.').lowercase()) {
+            "txt", "md" -> (bytes + 3) / 4
+            // Compressed documents may include images and fonts. Use a coarse size band, not raw text bytes.
+            "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx" -> (bytes / 16).coerceIn(512L, 128_000L)
+            else -> (bytes + 2) / 3
+        }
+        return content + estimateText(name) + 16
     }
 
     private fun estimateAttachment(attachment: ChatAttachment): Long {
@@ -47,7 +66,19 @@ object TokenEstimator {
         estimateText(it.toolName).toLong() + estimateText(it.result)
     }.tokenCount()
 
-    fun estimateToolDefinition(name: String, description: String, schemaJson: String): Int = (estimateText(name).toLong() + estimateText(description) + estimateText(schemaJson) + TOOL_DEFINITION_ENVELOPE_TOKENS).tokenCount()
+    // MCP model names include the unique connection alias. Retain only recent sizes, never schemas or credentials.
+    private val definitionSizes = LinkedHashMap<String, Int>(128, 0.75f, true)
+
+    internal fun lastDefinitionSize(name: String): Int? = synchronized(definitionSizes) { definitionSizes[name] }
+
+    fun estimateToolDefinition(name: String, description: String, schemaJson: String): Int {
+        val tokens = (estimateText(name).toLong() + estimateText(description) + estimateText(schemaJson) + TOOL_DEFINITION_ENVELOPE_TOKENS).tokenCount()
+        synchronized(definitionSizes) {
+            definitionSizes[name] = tokens
+            if (definitionSizes.size > 128) definitionSizes.remove(definitionSizes.keys.first())
+        }
+        return tokens
+    }
 
     private const val TOOL_DEFINITION_ENVELOPE_TOKENS = 24
 }
