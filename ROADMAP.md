@@ -17,7 +17,8 @@
 | Astra.5.2 | Minimal diagnostics for stopped replies | Merged; HTTP and resume entries observed on device |
 | Astra.5.3 | Manual compaction progress and duplicate request prevention | Merged; device validation pending |
 | Astra.5.4 | OpenAI stream recovery across keepalives | Merged; device validation pending |
-| Astra.5.5 | Local next-request context usage in the composer | In review; device validation pending |
+| Astra.5.5 | Local next-request context usage in the composer | Merged; device validation pending |
+| Astra.5.5.1 | Tool queue and per-call result persistence | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -30,7 +31,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #7](https://github.com/ivanu74/gpt-mobile-astra/pull/7): Offer five Astra reasoning levels, per-chat overrides and opt-in priority processing.
 - [PR #8](https://github.com/ivanu74/gpt-mobile-astra/pull/8): Attach PDF, Word, Excel, PowerPoint, text and source files alongside images using the OpenAI Files and Responses APIs.
 - [PR #9](https://github.com/ivanu74/gpt-mobile-astra/pull/9): Offer opt-in OpenAI Web Search with progress, clickable citations and saved sources alongside external search and MCP tools.
-- [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned service tier and context size, deduplicate hosted searches and distinguish unknown costs from zero.
+- [PR #10](https://github.com/ivanu74/gpt-mobile-astra/pull/10): Track reply timing, token usage and estimated costs per revision. Price each completed round by returned model and service tier, deduplicate hosted searches and distinguish unknown costs from zero.
 - [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
 - [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
 - [PR #14](https://github.com/ivanu74/gpt-mobile-astra/pull/14): Separate stream recovery from collector failures and reject conflicting arguments before executing any calls in the round.
@@ -44,6 +45,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #22](https://github.com/ivanu74/gpt-mobile-astra/pull/22): Record minimal local diagnostics for stopped replies.
 - [PR #23](https://github.com/ivanu74/gpt-mobile-astra/pull/23): Show manual compaction progress and prevent duplicate requests per chat.
 - [PR #24](https://github.com/ivanu74/gpt-mobile-astra/pull/24): Ignore transport keepalives when tracking OpenAI stream output and resume positions.
+- [PR #25](https://github.com/ivanu74/gpt-mobile-astra/pull/25): Show estimated next-request context usage beside Thinking.
 
 ## Upcoming features and acceptance criteria
 
@@ -84,6 +86,11 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 - **Context usage.** Show estimated input and the model window next to Thinking. Keep output reserve separate, show remaining space and warn before likely compaction. Use local data only and reuse historical estimates during typing. Keep send validation and compaction policy unchanged.
 - **Device checks.** Try short and long drafts, different revisions, MCP history, attached files and a saved checkpoint. Check the meter after manual compaction, changing the window, reopening a chat and switching models. Try multiple profiles, an unknown window, large fonts and both locales. Verify that editing a draft does not contact providers or MCP servers.
+
+### Astra.5.5.1
+
+- **Tool execution.** Distinguish queued calls from running calls. Record each returned result before reusing its slot. Keep results in request order for the provider and compaction, even when calls finish out of order. Do not change provider request parameters.
+- **Device checks.** With concurrency set to one, try a batch of four read-only MCP calls. Check the counts in English and Russian. Stop during the second call and reopen the chat: the first result should remain available, with no stale active calls. Repeat with a higher limit and verify that faster results appear without waiting for slower ones.
 
 ## Quality of life improvements
 
