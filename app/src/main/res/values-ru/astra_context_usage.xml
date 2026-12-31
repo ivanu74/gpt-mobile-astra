@@ -1,0 +1,9 @@
+<resources>
+    <string name="astra_context_meter">~%1$s / %2$s</string>
+    <string name="astra_context_description">Примерно %1$d входных токенов. Окно контекста: %2$s. Открыть настройки контекста.</string>
+    <string name="astra_context_input">На входе: примерно %1$d токенов</string>
+    <string name="astra_context_reserve">Резерв для ответа: %1$d</string>
+    <string name="astra_context_remaining">Свободно с учётом резерва: ~%1$d</string>
+    <string name="astra_context_draft_full">Даже без истории может не хватить места для запроса и ответа.</string>
+    <string name="astra_context_compaction_likely">При отправке может начаться автоматическое сжатие истории.</string>
+</resources>

@@ -87,6 +87,7 @@ internal fun ChatContextDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true
                 )
+                ContextUsageDetails(if (isValid) parsedTokens ?: detectedContextWindowTokens else null)
                 if (supportsResumableReplies) {
                     Row(
                         modifier = Modifier

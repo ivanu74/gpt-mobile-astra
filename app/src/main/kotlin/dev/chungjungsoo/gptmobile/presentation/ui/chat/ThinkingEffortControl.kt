@@ -50,11 +50,13 @@ fun ThinkingEffortControl(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Column(modifier = modifier.padding(start = 8.dp, top = 4.dp)) {
-        TextButton(
-            onClick = { expanded = true },
-            enabled = state.enabled
-        ) {
-            Text(thinkingEffortControlLabel(state))
+        ContextMeterRow {
+            TextButton(
+                onClick = { expanded = true },
+                enabled = state.enabled
+            ) {
+                Text(thinkingEffortControlLabel(state))
+            }
         }
         if (state.adjustedToNearest && state.storedEffort != null && state.selectedEffort != null) {
             Text(
