@@ -40,7 +40,7 @@ class ToolEventRecorder @Inject constructor(
         arguments: JsonObject,
         connectionUid: String? = null,
         connectionName: String? = null,
-        startedAt: Long
+        startedAt: Long?
     ): ToolEvent {
         val event = ToolEvent(
             eventId = eventIdFactory(),
@@ -54,11 +54,15 @@ class ToolEventRecorder @Inject constructor(
             arguments = arguments.toString().boundUtf8(),
             result = null,
             resultType = null,
-            status = ToolEventStatus.RUNNING,
+            status = if (startedAt == null) ToolEventStatus.PENDING else ToolEventStatus.RUNNING,
             startedAt = startedAt
         )
         dao.insertToolEvent(event)
         return event
+    }
+
+    suspend fun markRunning(eventId: String, callId: String, startedAt: Long) {
+        dao.markToolRunning(eventId, callId, startedAt)
     }
 
     suspend fun finishTool(

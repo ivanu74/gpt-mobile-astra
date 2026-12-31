@@ -87,6 +87,8 @@ When you send a document, Astra uploads a copy to the OpenAI Files API and passe
 
 Open **Settings → Tools → Agent limits** to adjust the limits for new runs. Defaults: 32 model rounds (including the final answer), 128 tool calls, 4 concurrent calls, 30 minutes per run, 120 seconds per tool and 256 KiB per tool result. Higher limits may increase API costs and memory use. These limits govern the app-managed loop, not tools executed internally by providers. Network and provider limits may be lower.
 
+The model can request several calls in a single round even when concurrency is set to one. With that setting, Astra runs one call at a time per run and shows the others as queued. The trace saves each result as it arrives, without waiting for the whole batch. Stopping a reply keeps saved results but does not undo remote operations or confirm the outcome of a call interrupted in progress.
+
 If streamed function arguments disagree on the official OpenAI API, Astra stops before running any app-managed tools in that round, even with resumable replies enabled. **Before retrying a write, check the remote service.** Earlier rounds may have already made changes, and a manual retry starts a new run.
 
 During one reply, Astra blocks repeated MCP call IDs on official OpenAI and checks for duplicate operations even after compaction. Known reads can refresh with a new ID. Unknown MCP tools are treated as possible writes, so an intentional identical call may also be blocked. A blocked call does not tell you whether the earlier request succeeded. Different arguments, other tools or a new run can still cause the same remote change.

@@ -2,6 +2,7 @@ package dev.chungjungsoo.gptmobile.data.repository
 
 import dev.chungjungsoo.gptmobile.data.agent.AgentResourceLink
 import dev.chungjungsoo.gptmobile.data.agent.AgentToolResult
+import dev.chungjungsoo.gptmobile.data.agent.ProviderEvent
 import dev.chungjungsoo.gptmobile.data.agent.ToolResultContent
 import dev.chungjungsoo.gptmobile.data.database.dao.AgentPersistenceDao
 import dev.chungjungsoo.gptmobile.data.database.entity.AgentRun
@@ -32,6 +33,42 @@ import org.junit.Test
 class ToolEventRecorderTest {
     private val dao = FakeAgentPersistenceDao()
     private val recorder = ToolEventRecorder(dao, eventIdFactory = { "event-${dao.rows.size + 1}" })
+
+    @Test
+    fun queuedCallsStartIndividuallyAndKeepSavedResultsOnStop() = runBlocking {
+        val trace = ToolTraceSession("run", emptyList(), recorder)
+        val calls = List(4) { ProviderEvent.ToolCall("id-$it", "lookup", buildJsonObject {}) }
+        calls.forEach { trace.record(it, internalExecution = false) }
+        assertTrue(dao.rows.all { it.startedAt == null && it.status == ToolEventStatus.PENDING })
+        val first = trace.startQueued(calls.first())
+        assertEquals(ToolEventStatus.RUNNING, dao.rows.first().status)
+        assertTrue(dao.rows.first().startedAt != null)
+        assertTrue(dao.rows.drop(1).all { it.status == ToolEventStatus.PENDING })
+        first.save(AgentToolResult("id-0", ToolResultContent.Text("confirmed"), false))
+        trace.startQueued(calls[1]).save(AgentToolResult("id-1", ToolResultContent.Text("failed"), true))
+        trace.startQueued(calls[2])
+        recorder.cancelRun("run", 200L)
+        assertEquals(listOf("COMPLETED", "FAILED", "CANCELED", "CANCELED"), recorder.getEvents("run").map { it.status })
+        assertEquals("confirmed", dao.rows.first().result)
+        assertEquals("failed", dao.rows[1].error)
+        assertTrue(dao.rows[2].startedAt != null)
+        assertEquals(null, dao.rows.last().startedAt)
+    }
+
+    @Test
+    fun reversedCompletionsWithReusedIdsUpdateTheirOwnRows() = runBlocking {
+        val trace = ToolTraceSession("run", emptyList(), recorder)
+        val a = ProviderEvent.ToolCall("shared", "lookup", buildJsonObject { put("key", "a") })
+        val b = a.copy(arguments = buildJsonObject { put("key", "b") })
+        trace.record(a, false)
+        trace.record(b, false)
+        val first = trace.startQueued(a)
+        val second = trace.startQueued(b)
+        second.save(AgentToolResult("shared", ToolResultContent.Text("B"), false))
+        assertEquals(listOf(null, "B"), dao.rows.map { it.result })
+        first.save(AgentToolResult("shared", ToolResultContent.Text("A"), false))
+        assertEquals(listOf("A", "B"), dao.rows.map { it.result })
+    }
 
     @Test
     fun startTool_recordsRunningEventWithStableCallIdAndCallerSequence() = runBlocking {
@@ -90,7 +127,7 @@ class ToolEventRecorderTest {
         val links = recorder.startTool("run-1", 2, "call-links", "files", "files", buildJsonObject {}, startedAt = 140L)
         recorder.finishTool(
             links.eventId,
-            AgentToolResult(
+            result = AgentToolResult(
                 "call-links",
                 ToolResultContent.ResourceLinks(
                     listOf(
@@ -279,7 +316,7 @@ class ToolEventRecorderTest {
     fun observeChat_delegatesPositiveChatIdsToDao() = runBlocking {
         val orderedEvents = listOf(
             event("event-2", "run-a", 2, ToolEventStatus.RUNNING),
-            event("event-1", "run-b", 1, ToolEventStatus.COMPLETED)
+            event("event-1", "run-b", 1, ToolEventStatus.RUNNING)
         )
         dao.observedToolEvents.value = orderedEvents
 
@@ -339,6 +376,10 @@ private class FakeAgentPersistenceDao : AgentPersistenceDao {
     override suspend fun insertRun(run: AgentRun) = unused<Unit>()
     override suspend fun insertToolEvent(event: ToolEvent) {
         rows += event
+    }
+    override suspend fun markToolRunning(eventId: String, callId: String, startedAt: Long) {
+        val index = rows.indexOfFirst { it.eventId == eventId && it.callId == callId && it.status == ToolEventStatus.PENDING }
+        if (index >= 0) rows[index] = rows[index].copy(status = ToolEventStatus.RUNNING, startedAt = startedAt)
     }
     override suspend fun deleteMessages(messages: List<MessageV2>) = unused<Unit>()
     override suspend fun upsertModels(models: List<ChatPlatformModelV2>) = unused<Unit>()

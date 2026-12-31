@@ -11,6 +11,7 @@ import dev.chungjungsoo.gptmobile.data.agent.AgentToolDefinition
 import dev.chungjungsoo.gptmobile.data.agent.AgentToolExchange
 import dev.chungjungsoo.gptmobile.data.agent.AgentToolResult
 import dev.chungjungsoo.gptmobile.data.agent.ProviderEvent
+import dev.chungjungsoo.gptmobile.data.agent.ToolCompletion
 import dev.chungjungsoo.gptmobile.data.agent.ToolResultContent
 import dev.chungjungsoo.gptmobile.data.agent.provider.AnthropicMessagesAdapter
 import dev.chungjungsoo.gptmobile.data.agent.provider.GeminiAdapter
@@ -319,7 +320,7 @@ class ChatRepositoryImpl @Inject constructor(
                     }
                 }
             )
-            runner.run(mutableSession, runnerTools).collect { runEvent ->
+            val collectEvent: suspend (AgentRunEvent) -> Unit = { runEvent ->
                 when (runEvent) {
                     is AgentRunEvent.Provider -> when (val providerEvent = runEvent.event) {
                         is ProviderEvent.ThinkingDelta -> {
@@ -355,7 +356,7 @@ class ChatRepositoryImpl @Inject constructor(
 
                         is ProviderEvent.ToolCall -> {
                             producedProviderOutput = true
-                            val toolEvent = trace.start(providerEvent)
+                            val toolEvent = trace.record(providerEvent, mutableSession.handlesToolsInternally)
                             emit(ApiState.ToolCall(toolEvent.sequence))
                         }
 
@@ -366,11 +367,14 @@ class ChatRepositoryImpl @Inject constructor(
 
                     is AgentRunEvent.ToolStarted -> Unit
 
-                    is AgentRunEvent.ToolFinished -> trace.finish(runEvent.call, runEvent.result)
+                    is AgentRunEvent.ToolFinished -> {
+                        if (mutableSession.handlesToolsInternally) trace.finishInternal(runEvent.call, runEvent.result)
+                    }
 
                     is AgentRunEvent.Notice -> emit(ApiState.Notice(runEvent.message, runEvent.persistent))
                 }
             }
+            runner.run(mutableSession, runnerTools, trace::startQueued).collect(collectEvent)
             if (retryWithoutEffort) {
                 rememberEffortUnsupported(platform)
                 live.usage = null
@@ -391,42 +395,7 @@ class ChatRepositoryImpl @Inject constructor(
                     prepared,
                     onUnconfirmedCancellation
                 )
-                runner.run(mutableSession, runnerTools).collect { runEvent ->
-                    when (runEvent) {
-                        is AgentRunEvent.Provider -> when (val providerEvent = runEvent.event) {
-                            is ProviderEvent.ThinkingDelta -> emit(ApiState.Thinking(providerEvent.text))
-
-                            is ProviderEvent.TextDelta -> {
-                                metrics.onText(providerEvent.text)
-                                assistantProgress.append(providerEvent.text)
-                                emit(ApiState.Success(providerEvent.text))
-                            }
-
-                            is ProviderEvent.Usage -> live.usage = providerEvent
-
-                            is ProviderEvent.Failed -> emit(ApiState.Error(providerEvent.message))
-
-                            is ProviderEvent.ReplyRound -> metrics.record(providerEvent.response)
-                            is ProviderEvent.WebSearch -> emit(ApiState.WebSearch(providerEvent.active, providerEvent.roundLength, providerEvent.citations))
-                            is ProviderEvent.Notice -> emit(ApiState.Notice(providerEvent.message, providerEvent.persistent))
-
-                            is ProviderEvent.ToolCall -> {
-                                val toolEvent = trace.start(providerEvent)
-                                emit(ApiState.ToolCall(toolEvent.sequence))
-                            }
-
-                            is ProviderEvent.ToolResult -> Unit
-
-                            ProviderEvent.Completed -> runCompleted = true
-                        }
-
-                        is AgentRunEvent.ToolStarted -> Unit
-
-                        is AgentRunEvent.ToolFinished -> trace.finish(runEvent.call, runEvent.result)
-
-                        is AgentRunEvent.Notice -> emit(ApiState.Notice(runEvent.message, runEvent.persistent))
-                    }
-                }
+                runner.run(mutableSession, runnerTools, trace::startQueued).collect(collectEvent)
             }
             if (runCompleted) metrics.finish()?.let { emit(ApiState.Metrics(it)) }
             val usage = live.usage
@@ -879,7 +848,7 @@ internal fun validateResponseInputPartsOrThrow(messageContent: String, partCount
     }
 }
 
-private class ToolTraceSession(
+internal class ToolTraceSession(
     private val runId: String,
     tools: List<ResolvedAgentTool>,
     private val recorder: ToolEventRecorder
@@ -888,7 +857,7 @@ private class ToolTraceSession(
     private val pendingEventIds = mutableMapOf<String, ArrayDeque<String>>()
     private var sequence = 0
 
-    suspend fun start(call: ProviderEvent.ToolCall): ToolEvent {
+    suspend fun record(call: ProviderEvent.ToolCall, internalExecution: Boolean): ToolEvent {
         val resolved = toolsByName[call.name]
         val event = recorder.startTool(
             runId = runId,
@@ -899,21 +868,32 @@ private class ToolTraceSession(
             arguments = call.arguments,
             connectionUid = resolved?.connectionUid,
             connectionName = resolved?.connectionName,
-            startedAt = currentEpochSeconds()
+            startedAt = if (internalExecution) currentEpochSeconds() else null
         )
         pendingEventIds.getOrPut(call.callId, ::ArrayDeque).addLast(event.eventId)
         return event
     }
 
-    suspend fun finish(call: ProviderEvent.ToolCall, result: AgentToolResult) {
-        val eventId = pendingEventIds[call.callId]?.removeFirstOrNull() ?: return
-        recorder.finishTool(
-            eventId = eventId,
-            result = result,
-            completedAt = currentEpochSeconds(),
-            error = result.errorMessage()
-        )
+    // Bind the row at dispatch, not in completion order: some adapters reuse call IDs.
+    suspend fun startQueued(call: ProviderEvent.ToolCall): ToolCompletion {
+        val eventId = pendingEventIds.getValue(call.callId).removeFirst()
+        recorder.markRunning(eventId, call.callId, currentEpochSeconds())
+        return ToolCompletion { result ->
+            checkNotNull(finish(eventId, result)) { "Could not save the tool result." }
+        }
     }
+
+    suspend fun finishInternal(call: ProviderEvent.ToolCall, result: AgentToolResult) {
+        val eventId = pendingEventIds[call.callId]?.removeFirstOrNull() ?: return
+        finish(eventId, result)
+    }
+
+    private suspend fun finish(eventId: String, result: AgentToolResult) = recorder.finishTool(
+        eventId = eventId,
+        result = result,
+        completedAt = currentEpochSeconds(),
+        error = result.errorMessage()
+    )
 }
 
 private fun AgentToolResult.errorMessage(): String? {
