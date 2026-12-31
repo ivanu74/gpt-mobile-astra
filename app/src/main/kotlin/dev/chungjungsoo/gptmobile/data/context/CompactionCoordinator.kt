@@ -56,7 +56,9 @@ class CompactionCoordinator(
         history: ToolHistory = ToolHistory(),
         onCompactionState: (suspend (Boolean) -> Unit)? = null
     ): CompactionOutcome {
-        val eligible = contextBuilder.build(userMessages, assistantMessages, platform)
+        // Manual compaction has no active request, even if the final saved turn is unanswered.
+        val messages = if (force || !protectCurrent) userMessages.map { it.withoutRecording() } else userMessages
+        val eligible = contextBuilder.build(messages, assistantMessages, platform)
         val capacity = (capacityResolver.resolve(platform) as? ModelCapacityResolution.Known)?.capacity
             ?: return CompactionOutcome.NeedsCapacity(platform)
         val limit = contextLimit(platform, capacity) ?: return CompactionOutcome.NeedsCapacity(platform)
