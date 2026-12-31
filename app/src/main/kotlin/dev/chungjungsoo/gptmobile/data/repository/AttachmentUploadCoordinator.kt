@@ -10,6 +10,7 @@ import dev.chungjungsoo.gptmobile.data.model.AttachmentProviderRef
 import dev.chungjungsoo.gptmobile.data.model.AttachmentRemoteType
 import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 import dev.chungjungsoo.gptmobile.data.model.ClientType
+import dev.chungjungsoo.gptmobile.data.model.mp3Duration
 import dev.chungjungsoo.gptmobile.data.network.AnthropicAPI
 import dev.chungjungsoo.gptmobile.data.network.GoogleAPI
 import dev.chungjungsoo.gptmobile.data.network.OpenAIAPI
@@ -18,6 +19,7 @@ import dev.chungjungsoo.gptmobile.util.FileUtils
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 
 class AttachmentUploadCoordinator @Inject constructor(
@@ -116,14 +118,24 @@ class AttachmentUploadCoordinator @Inject constructor(
         // chat-completions request can inline them as an image_url data URI.
         if (!ModelConstants.isOfficialOpenAiApiUrl(config.apiUrl)) return attachment
 
+        // Live compaction reopens a session from the original turn, before its first upload.
+        val run = currentCoroutineContext()[AstraChatProfile]?.takeIf { attachment.isAudio && it.platform.uid == platformUid }
+        run?.recording?.takeIf { it.filePathForDisplay == attachment.filePathForDisplay }?.let { return it }
         val existingRef = attachment.providerRefFor(platformUid)
         if (
             existingRef?.remoteType == AttachmentRemoteType.OPENAI_FILE &&
-            openAIAPI.isFileAvailable(existingRef.remoteId, config)
+            openAIAPI.isFileAvailable(existingRef.remoteId, config.copy(requireConfirmedMissingFile = attachment.isAudio))
         ) {
+            run?.recording = attachment
             return attachment
         }
 
+        if (attachment.isAudio) {
+            withContext(Dispatchers.IO) {
+                val file = File(resolveUploadFilePath(attachment))
+                check(file.length() == attachment.sizeBytes && mp3Duration(file) == attachment.durationMs)
+            }
+        }
         val name = attachment.resolvedDisplayName
         val uploadFile = openAIAPI.uploadFile(
             filePath = resolveUploadFilePath(attachment),
@@ -139,7 +151,7 @@ class AttachmentUploadCoordinator @Inject constructor(
                 mimeType = uploadFile.mimeType,
                 uploadedAt = System.currentTimeMillis() / 1000
             )
-        )
+        ).also { run?.recording = it }
     }
 
     private suspend fun ensureAnthropicRef(
