@@ -36,8 +36,9 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #11](https://github.com/ivanu74/gpt-mobile-astra/pull/11): Persist six bounded agent settings, warn about costs, support reset and test runs beyond eight rounds.
 - [PR #12](https://github.com/ivanu74/gpt-mobile-astra/pull/12): Validate streamed OpenAI function calls before MCP execution and handle repeated or interleaved events within a round.
 - [PR #14](https://github.com/ivanu74/gpt-mobile-astra/pull/14): Separate stream recovery from collector failures and reject conflicting arguments before executing any calls in the round.
-- [PR #15](https://github.com/ivanu74/gpt-mobile-astra/pull/15): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
-- [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Keep up to ten recent OpenAI function validation errors in a private on-device log.
+- [PR #15](https://github.com/ivanu74/gpt-mobile-astra/pull/15): Show the installed Astra version and build, app description, project links and licenses.
+- [PR #16](https://github.com/ivanu74/gpt-mobile-astra/pull/16): Use Ktor 3.5.2 for [KTOR-9679](https://youtrack.jetbrains.com/issue/KTOR-9679) without relaxing argument validation.
+- [PR #17](https://github.com/ivanu74/gpt-mobile-astra/pull/17): Keep up to ten recent OpenAI function validation errors in a private on-device log.
 - [PR #18](https://github.com/ivanu74/gpt-mobile-astra/pull/18): Budget retained outcomes, adapt summary retries, preserve the full OpenAI compact window and avoid replaying covered exchanges. Share the private diagnostic log.
 - [PR #19](https://github.com/ivanu74/gpt-mobile-astra/pull/19): Bound historical MCP evidence and guard against duplicate writes within a reply, including across compaction.
 - [PR #20](https://github.com/ivanu74/gpt-mobile-astra/pull/20): Receive text, links and one shared file at a time in editable drafts.
@@ -72,7 +73,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 
 ### Astra.5.2
 
-- **Agent errors.** Verify one short local entry for an unrecoverable OpenAI stream, a final generation HTTP error or timeout, and a run, round or tool count limit. Check both locales and the shared ten-entry limit. Verify that partial text is retained and successful recovery and manual cancellation do not add generation errors. Do not trace requests or change recovery behavior.
+- **Agent errors.** Verify one short local entry for an unrecoverable OpenAI stream, a final generation HTTP error or timeout, and a run, round or tool count limit. Check that partial text is retained and successful recovery and manual cancellation do not add generation errors. Check both locales and the shared ten-entry limit. Do not trace requests or change recovery behavior.
 
 ### Astra.5.3
 
@@ -118,5 +119,5 @@ Preserve other providers, local models, Material 3, existing chats and settings.
 
 1. Branch from `main` for each feature. Review the diff and require successful Kotlin formatting, unit tests, Android lint and debug APK checks before merging.
 2. Merge the entire milestone before running [GPT Mobile Astra Release](https://github.com/ivanu74/gpt-mobile-astra/actions/workflows/release-build.yml) manually on `main`. Astra.4 requires search, statistics and agent limits.
-3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling it.
+3. Verify the package ID, increasing version code, signing certificate and checksums. Install the signed APK over the previous release without uninstalling.
 4. Check saved chats and profiles, then exercise new features on a device with the intended provider. Record outstanding limitations separately from CI results.
