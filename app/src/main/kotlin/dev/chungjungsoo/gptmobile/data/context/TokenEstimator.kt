@@ -1,5 +1,6 @@
 package dev.chungjungsoo.gptmobile.data.context
 
+import dev.chungjungsoo.gptmobile.data.model.AstraAudio
 import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 
@@ -41,7 +42,7 @@ object TokenEstimator {
     }
 
     private fun previewAttachment(attachment: ChatAttachment): Long {
-        if (!AstraDocuments.isDocument(attachment) || attachment.sizeBytes <= 0) return estimateAttachment(attachment)
+        if (attachment.isAudio || !AstraDocuments.isDocument(attachment) || attachment.sizeBytes <= 0) return estimateAttachment(attachment)
         val name = attachment.resolvedDisplayName
         val bytes = attachment.sizeBytes.coerceAtMost(AstraDocuments.MAX_BYTES)
         val content = when (name.substringAfterLast('.').lowercase()) {
@@ -54,6 +55,11 @@ object TokenEstimator {
     }
 
     private fun estimateAttachment(attachment: ChatAttachment): Long {
+        // About 600 context tokens per minute, distinct from billable audio input.
+        if (attachment.isAudio) {
+            val duration = attachment.durationMs?.takeIf { it in 1..AstraAudio.MAX_DURATION_MS } ?: AstraAudio.MAX_DURATION_MS
+            return (duration + 99) / 100
+        }
         val width = attachment.width?.takeIf { it > 0 } ?: 1024
         val height = attachment.height?.takeIf { it > 0 } ?: 1024
         val patches = ((width.toLong() + 31) / 32) * ((height.toLong() + 31) / 32)

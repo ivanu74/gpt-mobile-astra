@@ -23,7 +23,7 @@ class ContextBuilder @Inject constructor() {
             val assistantMessage = assistantCandidates.firstValidAssistantCandidate(platform.uid)
 
             RawConversationTurn(
-                userMessage = userMessage,
+                userMessage = if (index == userMessages.lastIndex) userMessage else userMessage.withoutRecording(),
                 assistantMessage = assistantMessage,
                 hasAssistantError = assistantMessage == null &&
                     assistantCandidates.any { candidate ->
@@ -65,6 +65,12 @@ class ContextBuilder @Inject constructor() {
             )
         }
     }
+}
+
+// A projected message must never overwrite its stored attachments when a sibling file ID is refreshed.
+internal fun MessageV2.withoutRecording(): MessageV2 {
+    if (attachments.none { it.isAudio }) return this
+    return copy(id = 0, attachments = attachments.filterNot { it.isAudio })
 }
 
 private data class RawConversationTurn(
