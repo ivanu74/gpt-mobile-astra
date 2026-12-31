@@ -45,6 +45,9 @@ interface AgentPersistenceDao {
     @Insert
     suspend fun insertToolEvent(event: ToolEvent)
 
+    @Query("UPDATE tool_events SET status = 'RUNNING', started_at = :startedAt WHERE event_id = :eventId AND call_id = :callId AND status = 'PENDING'")
+    suspend fun markToolRunning(eventId: String, callId: String, startedAt: Long)
+
     @Delete
     suspend fun deleteMessages(messages: List<MessageV2>)
 
@@ -198,8 +201,7 @@ interface AgentPersistenceDao {
         upsertModels(
             chatPlatformModels.map { (profileUid, model) ->
                 ChatPlatformModelV2(chatId = chatRoom.id, platformUid = profileUid, model = model)
-            }
-        )
+            }\n        )
     }
 
     @Transaction
