@@ -102,10 +102,21 @@ class ToolTraceBlockTest {
     }
 
     @Test
+    fun queuedCallsAreNotCountedAsRunningAndCanBeFoundByLabelOrStoredStatus() {
+        val waiting = List(3) { event("wait$it", sequence = it + 1, status = ToolEventStatus.PENDING) }
+        val batch = listOf(event("active", status = ToolEventStatus.RUNNING)) + waiting
+        assertEquals("running: 1 · queued: 3", toolTraceStatusSummary(batch))
+        assertEquals("queued: 3", toolTraceStatusSummary(waiting))
+        val labels = ToolTraceLabels.Default.copy(queued = "waiting")
+        assertEquals(waiting, filterToolEvents(batch, "waiting", labels))
+        assertEquals(waiting, filterToolEvents(batch, "PENDING", labels))
+    }
+
+    @Test
     fun toolTraceStatusSummary_prioritizesActiveAndDistinguishesPartialFailure() {
         assertEquals("0 tool calls", toolTraceStatusSummary(emptyList()))
-        assertEquals("2 tool calls - running", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.COMPLETED), event("two", status = ToolEventStatus.RUNNING))))
-        assertEquals("2 tool calls - running", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.FAILED), event("two", status = ToolEventStatus.PENDING))))
+        assertEquals("running: 1 · completed: 1", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.COMPLETED), event("two", status = ToolEventStatus.RUNNING))))
+        assertEquals("queued: 1 · failed: 1", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.FAILED), event("two", status = ToolEventStatus.PENDING))))
         assertEquals("2 tool calls - failed", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.FAILED), event("two", status = ToolEventStatus.COMPLETED, isError = true))))
         assertEquals("2 tool calls - completed with errors", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.COMPLETED), event("two", status = ToolEventStatus.FAILED))))
         assertEquals("2 tool calls - canceled", toolTraceStatusSummary(listOf(event("one", status = ToolEventStatus.COMPLETED), event("two", status = ToolEventStatus.CANCELED))))
@@ -150,6 +161,7 @@ class ToolTraceBlockTest {
         assertTrue(markdown.contains("Call ID: call-1"))
         assertTrue(markdown.contains("Timing: 1970-01-01T00:01:40Z - 1970-01-01T00:02:25Z (45 s)"))
         assertTrue(markdown.contains("    ${"a".repeat(1024)}..."))
+        assertFalse(markdown.contains("    ${"a".repeat(1500)}"))
         assertTrue(markdown.contains("    short result"))
         assertFalse(markdown.contains("Connection: null"))
         assertFalse(markdown.contains("Result: null"))

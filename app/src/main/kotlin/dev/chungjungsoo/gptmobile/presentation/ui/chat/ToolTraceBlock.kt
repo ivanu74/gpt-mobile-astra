@@ -134,7 +134,7 @@ fun ToolTraceBlock(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
-                    val filteredEvents = filterToolEvents(events, query)
+                    val filteredEvents = filterToolEvents(events, query, labels)
                     if (filteredEvents.isEmpty()) {
                         Text(
                             text = noMatchingToolCalls,
@@ -158,6 +158,7 @@ private fun toolTraceLabels(): ToolTraceLabels = ToolTraceLabels(
     collapse = stringResource(R.string.tool_trace_collapse),
     call = stringResource(R.string.tool_trace_call_singular),
     calls = stringResource(R.string.tool_trace_call_plural),
+    queued = stringResource(R.string.astra_tool_queued),
     running = stringResource(R.string.tool_trace_status_running),
     failed = stringResource(R.string.tool_trace_status_failed),
     completedWithErrors = stringResource(R.string.tool_trace_status_completed_with_errors),
@@ -182,10 +183,11 @@ private fun ToolTraceEventCard(
     labels: ToolTraceLabels,
     onViewFull: (String) -> Unit
 ) {
+    val status = labels.statusOf(event)
     val callDescription = stringResource(
         R.string.tool_trace_call_content_description,
         event.callId,
-        event.status.lowercase(Locale.ROOT)
+        status
     )
 
     Card(
@@ -204,7 +206,7 @@ private fun ToolTraceEventCard(
             if (event.modelToolName != event.toolName) {
                 ToolTraceLine(labels.modelTool, event.modelToolName)
             }
-            ToolTraceLine(labels.status, event.status)
+            ToolTraceLine(labels.status, status)
             ToolTraceLine(labels.callId, event.callId)
             connectionLabel(event)?.let { ToolTraceLine(labels.connection, it) }
             toolTimingLabel(event, labels)?.let { ToolTraceLine(labels.timing, it) }
@@ -273,7 +275,16 @@ internal fun toolTextRequiresViewFull(value: String): Boolean {
     return normalized.length > TOOL_TRACE_TEXT_LIMIT || normalized.count { it == '\n' } >= 6
 }
 
-internal fun filterToolEvents(events: List<ToolEvent>, query: String): List<ToolEvent> {
+private fun ToolTraceLabels.statusOf(event: ToolEvent): String = when (event.status) {
+    ToolEventStatus.PENDING -> queued
+    ToolEventStatus.RUNNING -> running
+    ToolEventStatus.CANCELED -> canceled
+    ToolEventStatus.FAILED -> failed
+    ToolEventStatus.COMPLETED -> if (event.isError) failed else completed
+    else -> event.status
+}
+
+internal fun filterToolEvents(events: List<ToolEvent>, query: String, labels: ToolTraceLabels = ToolTraceLabels.Default): List<ToolEvent> {
     val ordered = events.sortedBy { it.sequence }
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     if (normalizedQuery.isEmpty()) return ordered
@@ -285,6 +296,7 @@ internal fun filterToolEvents(events: List<ToolEvent>, query: String): List<Tool
             event.toolName,
             event.modelToolName,
             event.status,
+            labels.statusOf(event),
             event.callId,
             event.arguments,
             event.result,
@@ -299,15 +311,24 @@ internal fun toolTraceStatusSummary(events: List<ToolEvent>, labels: ToolTraceLa
     val noun = if (count == 1) labels.call else labels.calls
     if (events.isEmpty()) return "0 $noun"
 
-    val hasActive = events.any { it.status == ToolEventStatus.RUNNING || it.status == ToolEventStatus.PENDING }
-    val failed = events.count { it.status == ToolEventStatus.FAILED || it.isError }
+    val running = events.count { it.status == ToolEventStatus.RUNNING }
+    val queued = events.count { it.status == ToolEventStatus.PENDING }
+    val failed = events.count { it.status == ToolEventStatus.FAILED || (it.status == ToolEventStatus.COMPLETED && it.isError) }
     val completed = events.count { it.status == ToolEventStatus.COMPLETED && !it.isError }
+    val canceled = events.count { it.status == ToolEventStatus.CANCELED }
+    if (running + queued > 0) {
+        return buildList {
+            if (running > 0) add("${labels.running}: $running")
+            if (queued > 0) add("${labels.queued}: $queued")
+            if (completed > 0) add("${labels.completed}: $completed")
+            if (failed > 0) add("${labels.failed}: $failed")
+            if (canceled > 0) add("${labels.canceled}: $canceled")
+        }.joinToString(" · ")
+    }
     val status = when {
-        hasActive -> labels.running
-        failed == events.size -> labels.failed
         failed > 0 && completed > 0 -> labels.completedWithErrors
         failed > 0 -> labels.failed
-        events.any { it.status == ToolEventStatus.CANCELED } -> labels.canceled
+        canceled > 0 -> labels.canceled
         else -> labels.completed
     }
     return "$count $noun - $status"
@@ -428,7 +449,8 @@ data class ToolTraceLabels(
     val arguments: String,
     val result: String,
     val exportHeader: (Int) -> String,
-    val startedAt: String
+    val startedAt: String,
+    val queued: String = "queued"
 ) {
     companion object {
         val Default = ToolTraceLabels(
