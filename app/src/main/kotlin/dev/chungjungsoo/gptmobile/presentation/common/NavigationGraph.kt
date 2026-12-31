@@ -21,7 +21,7 @@ import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import dev.chungjungsoo.gptmobile.presentation.theme.fastEffectsSpec
 import dev.chungjungsoo.gptmobile.presentation.theme.fastSpatialSpec
-import dev.chungjungsoo.gptmobile.presentation.ui.chat.ChatScreen
+import dev.chungjungsoo.gptmobile.presentation.ui.chat.ChatRoute
 import dev.chungjungsoo.gptmobile.presentation.ui.home.HomeScreen
 import dev.chungjungsoo.gptmobile.presentation.ui.migrate.MigrateScreen
 import dev.chungjungsoo.gptmobile.presentation.ui.setting.AboutScreen
@@ -187,7 +187,7 @@ fun NavGraphBuilder.chatScreenNavigation(navController: NavHostController) {
             navArgument("enabledPlatforms") { defaultValue = "" }
         )
     ) {
-        ChatScreen(
+        ChatRoute(
             onBackAction = { navController.navigateUp() },
             onNavigateToLocalModels = { navController.navigate(Route.LOCAL_MODELS) }
         )
