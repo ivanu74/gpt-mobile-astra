@@ -64,8 +64,15 @@ data class ResponsesRequest(
 
     @SerialName("service_tier")
     @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val serviceTier: String? = null
+    val serviceTier: String? = null,
+
+    @SerialName("text")
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val text: ResponseTextConfig? = null
 )
+
+@Serializable
+data class ResponseTextConfig(@SerialName("verbosity") val verbosity: String)
 
 @Serializable
 sealed interface ResponseTool

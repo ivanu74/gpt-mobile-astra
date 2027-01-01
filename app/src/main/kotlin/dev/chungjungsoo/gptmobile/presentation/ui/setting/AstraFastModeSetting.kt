@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
+import dev.chungjungsoo.gptmobile.data.model.ReplyVerbosity
 import dev.chungjungsoo.gptmobile.data.model.supportsAstraFastMode
 import java.io.IOException
 import javax.inject.Inject
@@ -34,6 +35,7 @@ class AstraFastModeViewModel @Inject constructor(private val store: AstraFastMod
 
 @Composable
 internal fun AstraFastModeSetting(platform: PlatformV2) {
+    if (ReplyVerbosity.supports(platform)) ProfileVerbositySetting(platform.uid)
     if (!supportsAstraFastMode(platform) || platform.uid.isBlank()) return
     val viewModel = hiltViewModel<AstraFastModeViewModel>()
     val context = LocalContext.current.applicationContext

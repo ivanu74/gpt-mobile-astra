@@ -1,0 +1,10 @@
+<resources>
+    <string name="astra_verbosity">Response verbosity</string>
+    <string name="astra_verbosity_hint">How much detail to include in replies. This does not change thinking effort or set a length limit.</string>
+    <string name="astra_verbosity_default">Model default</string>
+    <string name="astra_verbosity_inherit">Use profile settings</string>
+    <string name="astra_verbosity_low">Brief</string>
+    <string name="astra_verbosity_medium">Balanced</string>
+    <string name="astra_verbosity_high">Detailed</string>
+    <string name="astra_verbosity_value">%1$s · %2$s</string>
+</resources>

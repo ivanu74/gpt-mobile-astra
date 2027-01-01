@@ -19,7 +19,8 @@
 | Astra.5.4 | OpenAI stream recovery across keepalives | Merged; device validation pending |
 | Astra.5.5 | Local next-request context usage in the composer | Merged; device validation pending |
 | Astra.5.5.1 | Tool queue and per-call result persistence | Merged; device validation pending |
-| Astra.5.6 | Native MP3 attachments for the current GPT-6.3 Astra reply | In review; device validation pending |
+| Astra.5.6 | Native MP3 attachments for the current GPT-6.3 Astra reply | Merged; initial device check passed |
+| Astra.5.7 | Response verbosity in the profile and chat | In review; device validation pending |
 
 Merged means the code is in `main`, not that a signed build has passed device testing.
 
@@ -48,6 +49,7 @@ Merged means the code is in `main`, not that a signed build has passed device te
 - [PR #24](https://github.com/ivanu74/gpt-mobile-astra/pull/24): Ignore transport keepalives when tracking OpenAI stream output and resume positions.
 - [PR #25](https://github.com/ivanu74/gpt-mobile-astra/pull/25): Show estimated next-request context usage beside Thinking.
 - [PR #26](https://github.com/ivanu74/gpt-mobile-astra/pull/26): Show queued and active tools separately and persist each result as it arrives.
+- [PR #27](https://github.com/ivanu74/gpt-mobile-astra/pull/27): Attach one MP3 for the current reply without replaying it in later messages.
 
 ## Upcoming features and acceptance criteria
 
@@ -97,11 +99,17 @@ Merged means the code is in `main`, not that a signed build has passed device te
 ### Astra.5.6
 
 - **Audio attachments.** Accept one MP3 up to five minutes and 15 MiB via the document picker for official OpenAI `gpt-6.3-astra` profiles. Validate the file and selected profiles before upload. Request 24-hour file expiry. Count audio by duration for the current reply only. Preserve it locally and on live continuation, not in later requests or manual compaction. Do not change models or add transcription, playback, microphone access or audio sharing.
-- **Device checks.** Try a two-to-five-minute Greek dialogue, VBR and tagged MP3s, invalid files, mixed profiles and a draft with a document. Check removal, context changes, both locales, sending, usage, streaming recovery, follow-up questions, manual compaction and the saved card after reopening. Verify old documents and images still work.
+- **Initial device check.** A three-minute, 5 MB dialogue uploaded successfully and produced a usable transcript with explanations on a Redmi 12.
+- **Remaining checks.** Try VBR and tagged MP3s, invalid files, mixed profiles and a draft with a document. Check removal, context changes, both locales, usage, streaming recovery, follow-up questions, manual compaction and the saved card after reopening. Verify old documents and images still work.
+
+### Astra.5.7
+
+- **Response verbosity.** Offer Brief, Balanced and Detailed for official OpenAI `gpt-6.3-astra` profiles. Inherit each profile's setting unless overridden in chat. Omit the parameter by default and on auxiliary summaries. Keep the selection stable through tool rounds without changing reasoning or Fast Mode.
+- **Device checks.** Test a new draft, a saved chat, reopening, duplication, mixed profiles and reset in both locales. Check access with extended thinking on and off and verify the context meter remains usable.
 
 ## Quality of life improvements
 
-- Adjust model settings directly in chat and choose response verbosity (`verbosity`).
+- Adjust other model settings directly in chat.
 - Save replies and individual code blocks to files.
 - Improve tables and long code blocks on small screens.
 - Choose a separate model for generating chat titles.

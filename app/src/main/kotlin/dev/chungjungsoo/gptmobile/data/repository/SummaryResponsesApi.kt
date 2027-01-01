@@ -18,7 +18,7 @@ internal class SummaryResponsesApi(private val delegate: OpenAIAPI) : OpenAIAPI 
     override fun streamResponses(request: ResponsesRequest, timeoutSeconds: Int, config: ProviderRequestConfig): Flow<ResponsesStreamEvent> = flow {
         check(request.tools.isNullOrEmpty() && request.previousResponseId == null && !config.resumableReplies)
         var complete = false
-        delegate.streamResponses(request, timeoutSeconds, config).collect { event ->
+        delegate.streamResponses(request, timeoutSeconds, config.copy(isCompactionSummary = true)).collect { event ->
             if (event is ResponseCompletedEvent) {
                 complete = event.response.error == null && (event.response.status == null || event.response.status == "completed")
             }

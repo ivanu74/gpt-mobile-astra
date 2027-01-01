@@ -1,0 +1,10 @@
+<resources>
+    <string name="astra_verbosity">Подробность ответа</string>
+    <string name="astra_verbosity_hint">Сколько деталей включать в ответ. Не меняет уровень рассуждения и не задаёт ограничение длины.</string>
+    <string name="astra_verbosity_default">По умолчанию модели</string>
+    <string name="astra_verbosity_inherit">Из настроек профиля</string>
+    <string name="astra_verbosity_low">Кратко</string>
+    <string name="astra_verbosity_medium">Обычно</string>
+    <string name="astra_verbosity_high">Подробно</string>
+    <string name="astra_verbosity_value">%1$s · %2$s</string>
+</resources>

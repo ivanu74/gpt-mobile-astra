@@ -36,6 +36,7 @@ Markdown table headings and cells wrap onto multiple lines. Swipe horizontally o
 
 - **Model presets:** The catalog includes GPT-6 Astra, Sol, Terra, and Luna alongside GPT-5 presets.
 - **Reasoning:** Enable extended thinking for `gpt-6.3-astra` and choose `low`, `medium`, `high`, `xhigh`, or `max`. Set a default in the profile or override it for a single chat.
+- **Response verbosity:** For `gpt-6.3-astra` on the official OpenAI API, choose **Brief**, **Balanced** or **Detailed** in the profile. **Model default** leaves `text.verbosity` unset. In chat, open **Thinking → Response verbosity** (or **Response verbosity** directly if thinking is unavailable). The override applies to eligible profiles in this chat until you choose **Use profile settings**. It affects new replies, not thinking effort, the token limit or a reply already in progress.
 - **Fast Mode:** Turn this on for an eligible Astra profile to request priority processing (`service_tier: priority`) from the official OpenAI API. It is off by default and may cost more. The setting applies only to that profile.
 - **Resumable replies:** If a stream is interrupted, Astra can reconnect to the same background response. Connection keepalives do not count as reply output or change where the stream resumes.
 

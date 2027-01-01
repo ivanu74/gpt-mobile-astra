@@ -31,6 +31,7 @@ import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.agent.ActiveAgentRun
 import dev.chungjungsoo.gptmobile.data.agent.AgentRunCoordinator
 import dev.chungjungsoo.gptmobile.data.model.AstraAudio
+import dev.chungjungsoo.gptmobile.data.model.ReplyVerbosity
 import javax.inject.Inject
 import kotlinx.coroutines.flow.flowOf
 
@@ -65,7 +66,14 @@ internal fun ChatRoute(
     val audio = chat.enabledPlatformsInChat.isNotEmpty() && chat.enabledPlatformsInChat.all { uid ->
         profiles.firstOrNull { it.uid == uid }?.let { AstraAudio.supports(resolvePlatformModel(it, models)) } == true
     }
-    CompositionLocalProvider(LocalManualCompaction provides active, LocalContextMeter provides meter, LocalAudioSupported provides audio) {
+    val eligible = profiles.filter { it.uid in chat.enabledPlatformsInChat && ReplyVerbosity.supports(resolvePlatformModel(it, models)) }
+    val verbosity = if (eligible.isNotEmpty() && room.id >= 0) chatVerbosity(room, eligible.map { it.uid }) else null
+    CompositionLocalProvider(
+        LocalManualCompaction provides active,
+        LocalContextMeter provides meter,
+        LocalAudioSupported provides audio,
+        LocalChatVerbosity provides verbosity
+    ) {
         Column(Modifier.fillMaxSize().then(if (active) Modifier.statusBarsPadding() else Modifier)) {
             if (active && settings == null) {
                 CompactionProgress(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
