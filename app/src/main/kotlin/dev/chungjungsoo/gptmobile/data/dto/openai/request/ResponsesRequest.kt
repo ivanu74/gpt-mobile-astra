@@ -110,6 +110,89 @@ data class ReasoningConfig(
  * Message format for Responses API input.
  * Content can be a string (text only) or a list of content parts (text + images).
  */
+@Serializable(with = ResponseInputItemSerializer::class)
+sealed interface ResponseInputItem
+
+@Serializable
+data class ResponseInputMessage(
+    @SerialName("role")
+    val role: String,
+
+    @SerialName("content")
+    val content: ResponseInputContent
+) : ResponseInputItem
+
+@Serializable
+data class OpaqueResponseInput(
+    val raw: JsonObject
+) : ResponseInputItem
+
+@Serializable
+data class ResponseFunctionCallOutput(
+    @SerialName("call_id")
+    val callId: String,
+
+    @SerialName("output")
+    val output: String,
+
+    @SerialName("type")
+    val type: String = "function_call_output"
+) : ResponseInputItem
+
+@Serializable
+data class ResponseFunctionCallInput(
+    @SerialName("call_id")
+    val callId: String,
+
+    @SerialName("name")
+    val name: String,
+
+    @SerialName("arguments")
+    val arguments: String,
+
+    @SerialName("type")
+    val type: String = "function_call"
+) : ResponseInputItem
+
+object ResponseInputItemSerializer : KSerializer<ResponseInputItem> {
+    override val descriptor: SerialDescriptor = buildClassSerialDescriptor("ResponseInputItem")
+
+    override fun serialize(encoder: Encoder, value: ResponseInputItem) {
+        val jsonEncoder = encoder as JsonEncoder
+        val element = when (value) {
+            is ResponseInputMessage -> jsonEncoder.json.encodeToJsonElement(ResponseInputMessage.serializer(), value)
+            is ResponseFunctionCallInput -> jsonEncoder.json.encodeToJsonElement(ResponseFunctionCallInput.serializer(), value)
+            is ResponseFunctionCallOutput -> jsonEncoder.json.encodeToJsonElement(ResponseFunctionCallOutput.serializer(), value)
+            is OpaqueResponseInput -> value.raw
+        }
+        jsonEncoder.encodeJsonElement(element)
+    }
+
+    override fun deserialize(decoder: Decoder): ResponseInputItem {
+        val jsonDecoder = decoder as JsonDecoder
+        val element = jsonDecoder.decodeJsonElement().jsonObject
+        val typed = when {
+            element["type"]?.jsonPrimitive?.content == "function_call" ->
+                jsonDecoder.json.decodeFromJsonElement(ResponseFunctionCallInput.serializer(), element)
+
+            element["type"]?.jsonPrimitive?.content == "function_call_output" ->
+                jsonDecoder.json.decodeFromJsonElement(ResponseFunctionCallOutput.serializer(), element)
+
+            element.containsKey("role") ->
+                jsonDecoder.json.decodeFromJsonElement(ResponseInputMessage.serializer(), element)
+
+            else -> return OpaqueResponseInput(element)
+        }
+        // Retained messages and calls from /responses/compact can include additional fields,
+        // including nested annotations. Only use a typed item if it round-trips losslessly.
+        return if (jsonDecoder.json.encodeToJsonElement(this, typed) == element) typed else OpaqueResponseInput(element)
+    }
+}
+
+/**
+ * Content can be either a simple string or a list of content parts.
+ * Serializes as JSON string for Text, JSON array for Parts.
+ */
 @Serializable(with = ResponseInputContentSerializer::class)
 sealed class ResponseInputContent {
     data class Text(val text: String) : ResponseInputContent()
