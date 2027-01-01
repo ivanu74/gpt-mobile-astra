@@ -25,11 +25,6 @@ class VerbosityStore @Inject constructor(private val store: DataStore<Preference
 
     fun chat(id: Int) = observe(chatKey(id))
 
-    fun setProfile(uid: String, value: ReplyVerbosity?) = profileKey(uid).let { key ->
-        require(uid.isNotBlank())
-        key to value
-    }
-
     suspend fun saveProfile(uid: String, value: ReplyVerbosity?) {
         require(uid.isNotBlank())
         save(profileKey(uid), value)

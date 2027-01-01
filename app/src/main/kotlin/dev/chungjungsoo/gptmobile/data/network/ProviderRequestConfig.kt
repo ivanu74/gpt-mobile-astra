@@ -10,7 +10,8 @@ data class ProviderRequestConfig(
     val onUnconfirmedRemoteCancellation: (suspend (responseId: String) -> Unit)? = null,
     // Mistral Chat Completions uses a string image_url and may stream thinking as content chunks.
     val mistralChatCompletions: Boolean = false,
-    val requireConfirmedMissingFile: Boolean = false
+    val requireConfirmedMissingFile: Boolean = false,
+    val isCompactionSummary: Boolean = false
 )
 
 internal fun throwIfToolDefinitionsRejected(
@@ -28,9 +29,8 @@ internal fun throwIfToolDefinitionsRejected(
         "tool calling is not supported",
         "unsupported parameter: 'tools'",
         "unsupported parameter: \"tools\"",
-        "'tools' is not supported",
-        "\"tools\" is not supported",
         "unknown field: tools",
+        "unknown field \"tools\"",
         "unrecognized field \"tools\""
     ).any(normalizedError::contains)
     val noOpenRouterToolEndpoints = statusCode == 404 &&

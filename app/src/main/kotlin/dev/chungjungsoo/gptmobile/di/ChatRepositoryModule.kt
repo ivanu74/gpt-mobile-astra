@@ -22,6 +22,7 @@ import dev.chungjungsoo.gptmobile.data.database.dao.MessageDao
 import dev.chungjungsoo.gptmobile.data.database.dao.MessageV2Dao
 import dev.chungjungsoo.gptmobile.data.datastore.AgentLimitStore
 import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
+import dev.chungjungsoo.gptmobile.data.datastore.VerbosityStore
 import dev.chungjungsoo.gptmobile.data.datastore.WebSearchStore
 import dev.chungjungsoo.gptmobile.data.localmodel.LocalModelReplacementCoordinator
 import dev.chungjungsoo.gptmobile.data.localruntime.LocalRuntime
@@ -32,6 +33,7 @@ import dev.chungjungsoo.gptmobile.data.network.NetworkClient
 import dev.chungjungsoo.gptmobile.data.network.OpenAIAPI
 import dev.chungjungsoo.gptmobile.data.repository.AstraChatApi
 import dev.chungjungsoo.gptmobile.data.repository.AstraChatRepository
+import dev.chungjungsoo.gptmobile.data.repository.AttachmentUploadCoordinator
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepository
 import dev.chungjungsoo.gptmobile.data.repository.ChatRepositoryImpl
 import dev.chungjungsoo.gptmobile.data.repository.LocalModelRepository
@@ -61,7 +63,7 @@ object ChatRepositoryModule {
         groqAPI: GroqAPI,
         anthropicAPI: AnthropicAPI,
         googleAPI: GoogleAPI,
-        attachmentUploadCoordinator: dev.chungjungsoo.gptmobile.data.repository.AttachmentUploadCoordinator,
+        attachmentUploadCoordinator: AttachmentUploadCoordinator,
         contextBuilder: ContextBuilder,
         agentToolResolver: AgentToolResolver,
         toolEventRecorder: ToolEventRecorder,
@@ -77,7 +79,8 @@ object ChatRepositoryModule {
         fastModeStore: AstraFastModeStore,
         webSearchStore: WebSearchStore,
         agentLimitStore: AgentLimitStore,
-        toolErrorLog: ToolErrorLog
+        toolErrorLog: ToolErrorLog,
+        verbosityStore: VerbosityStore
     ): ChatRepository = AstraChatRepository(
         ChatRepositoryImpl(
             context,
@@ -112,6 +115,7 @@ object ChatRepositoryModule {
             agentLimitStore,
             toolErrorLog
         ),
-        context
+        context,
+        verbosityStore
     )
 }

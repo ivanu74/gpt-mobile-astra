@@ -4,23 +4,28 @@ import android.content.Context
 import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.context.CompactionResult
 import dev.chungjungsoo.gptmobile.data.context.CompactionStatus
+import dev.chungjungsoo.gptmobile.data.database.entity.ChatRoomV2
 import dev.chungjungsoo.gptmobile.data.database.entity.MessageV2
 import dev.chungjungsoo.gptmobile.data.database.entity.PersistAgentTurnRequest
 import dev.chungjungsoo.gptmobile.data.database.entity.PersistAgentTurnResult
 import dev.chungjungsoo.gptmobile.data.database.entity.PlatformV2
 import dev.chungjungsoo.gptmobile.data.datastore.AstraFastModeStore
+import dev.chungjungsoo.gptmobile.data.datastore.VerbosityStore
 import dev.chungjungsoo.gptmobile.data.dto.ApiState
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseFunctionTool
+import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponseTextConfig
 import dev.chungjungsoo.gptmobile.data.dto.openai.request.ResponsesRequest
 import dev.chungjungsoo.gptmobile.data.dto.openai.response.ResponsesStreamEvent
 import dev.chungjungsoo.gptmobile.data.model.AstraAudio
 import dev.chungjungsoo.gptmobile.data.model.AstraDocuments
 import dev.chungjungsoo.gptmobile.data.model.ChatAttachment
 import dev.chungjungsoo.gptmobile.data.model.ClientType
+import dev.chungjungsoo.gptmobile.data.model.ReplyVerbosity
 import dev.chungjungsoo.gptmobile.data.model.supportsAstraFastMode
 import dev.chungjungsoo.gptmobile.data.model.withAstraFastMode
 import dev.chungjungsoo.gptmobile.data.network.OpenAIAPI
 import dev.chungjungsoo.gptmobile.data.network.ProviderRequestConfig
+import java.io.IOException
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -35,13 +40,17 @@ import kotlinx.coroutines.flow.map
 
 // The same endpoint and API key can be used by multiple profiles. Scope the
 // profile to the upstream chat flow, never to mutable state on the shared API.
-internal class AstraChatProfile(val platform: PlatformV2) : AbstractCoroutineContextElement(Key) {
+internal class AstraChatProfile(val platform: PlatformV2, val verbosity: ReplyVerbosity? = null) : AbstractCoroutineContextElement(Key) {
     var recording: ChatAttachment? = null
 
     companion object Key : CoroutineContext.Key<AstraChatProfile>
 }
 
-internal class AstraChatRepository(private val delegate: ChatRepository, private val context: Context? = null) : ChatRepository by delegate {
+internal class AstraChatRepository(
+    private val delegate: ChatRepository,
+    private val context: Context? = null,
+    private val verbosity: VerbosityStore? = null
+) : ChatRepository by delegate {
     private fun audioIssue(platform: PlatformV2, message: MessageV2): String? {
         val recordings = message.attachments.filter { it.isAudio }
         if (recordings.isEmpty()) return null
@@ -67,7 +76,30 @@ internal class AstraChatRepository(private val delegate: ChatRepository, private
                 context?.getString(R.string.astra_audio_profile) ?: "Audio requires GPT-6.3 Astra."
             }
         }
-        return delegate.persistAgentTurn(request)
+        val saved = delegate.persistAgentTurn(request)
+        if (request.chatRoom.id == 0) {
+            request.chatRoom.draftVerbosity?.value?.let { savePreference(saved.chatRoom.id, it) }
+        }
+        return saved
+    }
+
+    override suspend fun duplicateChatV2(chatRoom: ChatRoomV2): ChatRoomV2 {
+        val duplicate = delegate.duplicateChatV2(chatRoom)
+        verbosity?.chat(chatRoom.id)?.first()?.let { savePreference(duplicate.id, it) }
+        return duplicate
+    }
+
+    override suspend fun deleteChatsV2(chatRooms: List<ChatRoomV2>) {
+        delegate.deleteChatsV2(chatRooms)
+        chatRooms.filter { it.id > 0 }.forEach { savePreference(it.id, null) }
+    }
+
+    private suspend fun savePreference(id: Int, value: ReplyVerbosity?) {
+        try {
+            verbosity?.saveChat(id, value)
+        } catch (_: IOException) {
+            // The Room operation already committed. Never report it as failed or repeat it.
+        }
     }
 
     override suspend fun completeChat(
@@ -79,11 +111,12 @@ internal class AstraChatRepository(private val delegate: ChatRepository, private
         val last = userMessages.lastOrNull()
         val audio = last?.attachments?.any { it.isAudio } == true
         if (last != null) audioIssue(platform, last)?.let { return flowOf(ApiState.Error(it), ApiState.Done) }
-        val events = delegate.completeChat(userMessages, assistantMessages, platform, runId)
-        if (!audio) return events.flowOn(AstraChatProfile(platform))
+        val level = if (ReplyVerbosity.supports(platform)) verbosity?.snapshot(platform.uid, last?.chatId ?: 0) else null
+        val events = delegate.completeChat(userMessages, assistantMessages, platform, runId).flowOn(AstraChatProfile(platform, level))
+        if (!audio) return events
         // Audio pricing and context units differ. Keep reported usage, but do not quote text-only rates.
         return flow {
-            emitAll(events.flowOn(AstraChatProfile(platform)))
+            emitAll(events)
         }.map { if (it is ApiState.Metrics) ApiState.Metrics(it.value.copy(estimate = null)) else it }
     }
 }
@@ -98,7 +131,8 @@ internal class AstraChatApi(
         timeoutSeconds: Int,
         config: ProviderRequestConfig
     ): Flow<ResponsesStreamEvent> = flow {
-        val profile = currentCoroutineContext()[AstraChatProfile]?.platform
+        val run = currentCoroutineContext()[AstraChatProfile]
+        val profile = run?.platform
         val outgoing = if (
             profile != null &&
             supportsAstraFastMode(profile) &&
@@ -106,7 +140,13 @@ internal class AstraChatApi(
             profile.token == config.token &&
             profile.model == request.model
         ) {
-            request.withAstraFastMode(profile, store.enabled(profile).first())
+            val tiered = request.withAstraFastMode(profile, store.enabled(profile).first())
+            val level = run.verbosity
+            if (level != null && !config.isCompactionSummary && ReplyVerbosity.supports(profile)) {
+                tiered.copy(text = ResponseTextConfig(level.wire))
+            } else {
+                tiered
+            }
         } else {
             request.copy(serviceTier = null)
         }
