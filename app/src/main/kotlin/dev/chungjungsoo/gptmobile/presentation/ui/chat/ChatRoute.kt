@@ -90,7 +90,7 @@ internal fun CompactionProgress(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(20.dp))
+        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         Text(stringResource(R.string.chat_context_compacting), style = MaterialTheme.typography.bodyMedium)
     }
 }
