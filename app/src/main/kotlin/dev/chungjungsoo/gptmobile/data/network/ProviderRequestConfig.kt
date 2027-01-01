@@ -29,8 +29,9 @@ internal fun throwIfToolDefinitionsRejected(
         "tool calling is not supported",
         "unsupported parameter: 'tools'",
         "unsupported parameter: \"tools\"",
+        "'tools' is not supported",
+        "\"tools\" is not supported",
         "unknown field: tools",
-        "unknown field \"tools\"",
         "unrecognized field \"tools\""
     ).any(normalizedError::contains)
     val noOpenRouterToolEndpoints = statusCode == 404 &&
