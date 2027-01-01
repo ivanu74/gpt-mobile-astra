@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import dev.chungjungsoo.gptmobile.R
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffort
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffortControlState
 import dev.chungjungsoo.gptmobile.data.model.ThinkingEffortControlStatus
+import dev.chungjungsoo.gptmobile.presentation.ui.setting.VerbosityDialog
 import dev.chungjungsoo.gptmobile.presentation.ui.setting.thinkingEffortLabel
 
 @Composable
@@ -49,13 +51,15 @@ fun ThinkingEffortControl(
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var showVerbosity by remember { mutableStateOf(false) }
+    val verbosity = LocalChatVerbosity.current
     Column(modifier = modifier.padding(start = 8.dp, top = 4.dp)) {
         ContextMeterRow {
             TextButton(
-                onClick = { expanded = true },
-                enabled = state.enabled
+                onClick = { if (state.enabled) expanded = true else showVerbosity = true },
+                enabled = state.enabled || verbosity != null
             ) {
-                Text(thinkingEffortControlLabel(state))
+                Text(if (!state.enabled && verbosity != null) stringResource(R.string.astra_verbosity) else thinkingEffortControlLabel(state))
             }
         }
         if (state.adjustedToNearest && state.storedEffort != null && state.selectedEffort != null) {
@@ -70,6 +74,13 @@ fun ThinkingEffortControl(
                 modifier = Modifier.padding(start = 12.dp)
             )
         }
+        if (showVerbosity && verbosity != null) {
+            val reset = stringResource(R.string.astra_verbosity_value, stringResource(R.string.astra_verbosity_inherit), verbosity.inherited)
+            VerbosityDialog(verbosity.selected, reset, { showVerbosity = false }) { level ->
+                showVerbosity = false
+                verbosity.select(level)
+            }
+        }
         DropdownMenu(
             expanded = expanded && state.enabled,
             onDismissRequest = { expanded = false },
@@ -80,6 +91,21 @@ fun ThinkingEffortControl(
             tonalElevation = MenuDefaults.TonalElevation,
             shadowElevation = MenuDefaults.ShadowElevation
         ) {
+            if (verbosity != null) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.astra_verbosity))
+                            Text(verbosity.effective, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        showVerbosity = true
+                    }
+                )
+                HorizontalDivider()
+            }
             Column(Modifier.padding(vertical = 8.dp)) {
                 ThinkingEffortChoices(
                     offered = state.offered,
