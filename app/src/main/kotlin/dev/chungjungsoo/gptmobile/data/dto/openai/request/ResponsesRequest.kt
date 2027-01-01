@@ -64,8 +64,15 @@ data class ResponsesRequest(
 
     @SerialName("service_tier")
     @EncodeDefault(EncodeDefault.Mode.NEVER)
-    val serviceTier: String? = null
+    val serviceTier: String? = null,
+
+    @SerialName("text")
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val text: ResponseTextConfig? = null
 )
+
+@Serializable
+data class ResponseTextConfig(@SerialName("verbosity") val verbosity: String)
 
 @Serializable
 sealed interface ResponseTool
@@ -185,20 +192,6 @@ object ResponseInputItemSerializer : KSerializer<ResponseInputItem> {
 /**
  * Content can be either a simple string or a list of content parts.
  * Serializes as JSON string for Text, JSON array for Parts.
- */
-@Serializable(with = ResponseInputContentSerializer::class)
-sealed class ResponseInputContent {
-    data class Text(val text: String) : ResponseInputContent()
-    data class Parts(val parts: List<ResponseContentPart>) : ResponseInputContent()
-
-    companion object {
-        fun text(text: String): ResponseInputContent = Text(text)
-        fun parts(parts: List<ResponseContentPart>): ResponseInputContent = Parts(parts)
-    }
-}
-
-/**
- * Custom serializer that outputs string for Text and array for Parts.
  */
 object ResponseInputContentSerializer : KSerializer<ResponseInputContent> {
     override val descriptor: SerialDescriptor = buildClassSerialDescriptor("ResponseInputContent")
